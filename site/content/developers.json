@@ -129,6 +129,7 @@
     "decisions/0021-tracker-passkeys-in-the-keychain.md": "0021 Tracker keychain",
     "decisions/0022-release-signing.md": "0022 Release signing",
     "decisions/0023-extension-declares-browsing-activity.md": "0023 Extension data",
+    "decisions/0024-gpl-without-closed-licences.md": "0024 GPL, non-commercial",
     "research/README.md": "Research",
     "research/2026-10-21-libcurl-engine-research-r2.md": "libcurl engine",
     "research/2026-11-05-product-name-shortlist.md": "Name shortlist",
