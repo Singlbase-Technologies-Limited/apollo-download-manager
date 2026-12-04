@@ -5,10 +5,11 @@ What Apollo Download Manager keeps, and what it sends. AGENTS.md's rule is that 
 ## What Apollo Download Manager sends
 
 - **Only the downloads.** Apollo Download Manager connects to the servers, mirrors, trackers and peers of the downloads you add, and to nothing else.
+- **Nothing for torrents until you add one** (#521, PO decision): until the first torrent is added or resumed, the torrent helper listens on no port and doesn't join the DHT, so nothing is looked up or contacted for torrents. From the first torrent until Apollo Download Manager quits, it listens on its port and, with DHT on (the default), contacts the DHT's nodes, starting from libtorrent's `dht.libtorrent.org` unless Settings names others.
 - **A mirror list, when you ask** (#324, PO decision): **Find mirrors** fetches the official mirror list of the link's project from that project's own server (for example Launchpad for Ubuntu, or `mirrors.fedoraproject.org` for Fedora). It sends the request for the list, and for Fedora, Apache and openSUSE the file's path on their server; never the rest of the link's details, a login or a cookie. Nothing is fetched until you click.
 - **No telemetry or analytics.** Apollo Download Manager has none. Adding any needs a PO decision first.
 - **No crash reports.** A crash is recorded on this computer only ([DIAGNOSTICS.md](DIAGNOSTICS.md#crash-logs)).
-- **The browser extension** (#64, #65) talks only to the app on this computer, through the native host and a local connection that refuses remote clients. It sends the link, and the referrer, file name, size and type when the browser knows them; never cookies, logins or page content. In the browser it keeps its settings and the popup's last 5 sends: the file name, the host, sent or failed and the time, never the link itself (#356). **Clear recent sends** in its settings removes them.
+- **The browser extension** (#64, #65) talks only to the app on this computer, through the native host and a local connection that refuses remote clients. It sends the link, and the referrer, file name, size and type when the browser knows them; never cookies, logins or page content. In the browser it keeps its settings and the popup's last 5 sends: the file name, the host, sent or failed and the time, never the link itself (#356). **Clear recent sends** in its settings removes them. The store listings declare this as browsing activity, handled only for that ([ADR-0023](decisions/0023-extension-declares-browsing-activity.md)).
 
 ## What Apollo Download Manager keeps on this computer
 
@@ -31,4 +32,4 @@ All of it is in Apollo Download Manager's own data folder ([COEXISTENCE.md](COEX
 
 **Exporting:** "Export diagnostics…" writes a report to a file you choose. It names no download, link or folder: it counts downloads by status only. Logins, cookies, keys, tokens, magnet links and tracker passkeys are removed from every line.
 
-**Sharing:** you decide whether to share the file, and with whom.
+**Sharing:** you decide whether to share the file, and with whom. An issue on GitHub is public, with everything attached to it, so the app says so when it saves the file (#524), and so do the support page and the bug form; a report you'd rather not make public can go to support@singlbase.com.
