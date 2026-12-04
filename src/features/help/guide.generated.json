@@ -6543,6 +6543,28 @@
      "content": [
       {
        "type": "text",
+       "text": ""
+      },
+      {
+       "type": "strong",
+       "content": [
+        {
+         "type": "text",
+         "text": "Torrents share."
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": " While it downloads, a torrent also uploads the pieces it has to other people, as every BitTorrent program does, and they can see your IP address. The Add download dialog says so for every torrent. Seeding is what a torrent does after it is complete."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "type": "text",
        "text": "Seeding is off by default: a torrent stops once it is complete. "
       },
       {
@@ -7179,7 +7201,7 @@
     {
      "anchor": "seeding",
      "heading": "Seeding",
-     "text": "Seeding is off by default: a torrent stops once it is complete. Seeding after download offers, for each torrent: Choice Seeds until Don’t seed It completes (the default) For a time 1 minute to 365 days (Seed time in minutes) Until a share ratio It has uploaded 0.1 to 100 times what it downloaded (Share ratio) Time or ratio, whichever first Whichever comes first Until I stop it You stop it Seeding torrents are listed under Seeding. Stop seeding stops one. The seeding limit, Torrents seeding at once in Settings, BitTorrent, caps how many seed at once (0, no limit, by default). The others wait in a queue, longest-waiting first; Leave seeding queue takes one out. The time and ratio count over the torrent's whole life, so a restart doesn't reset them."
+     "text": "Torrents share. While it downloads, a torrent also uploads the pieces it has to other people, as every BitTorrent program does, and they can see your IP address. The Add download dialog says so for every torrent. Seeding is what a torrent does after it is complete. Seeding is off by default: a torrent stops once it is complete. Seeding after download offers, for each torrent: Choice Seeds until Don’t seed It completes (the default) For a time 1 minute to 365 days (Seed time in minutes) Until a share ratio It has uploaded 0.1 to 100 times what it downloaded (Share ratio) Time or ratio, whichever first Whichever comes first Until I stop it You stop it Seeding torrents are listed under Seeding. Stop seeding stops one. The seeding limit, Torrents seeding at once in Settings, BitTorrent, caps how many seed at once (0, no limit, by default). The others wait in a queue, longest-waiting first; Leave seeding queue takes one out. The time and ratio count over the torrent's whole life, so a restart doesn't reset them."
     },
     {
      "anchor": "in-the-details-panel",
@@ -10186,7 +10208,7 @@
      "content": [
       {
        "type": "text",
-       "text": "If the listening port is taken, Apollo Download Manager uses the next free one, and the screen says which. With port mapping on, it shows whether the router answered and which port it forwarded."
+       "text": "Until you add a torrent, Apollo Download Manager connects to nothing for torrents: it doesn't listen, join the DHT or ask the router, and the screen says so. The first torrent, paused or not, starts all three, until Apollo Download Manager quits. If the listening port is taken, Apollo Download Manager uses the next free one, and the screen says which. With port mapping on, it shows whether the router answered and which port it forwarded."
       }
      ]
     },
@@ -11039,7 +11061,7 @@
     {
      "anchor": "bittorrent",
      "heading": "BitTorrent",
-     "text": "Setting Default BitTorrent: off refuses torrents and magnet links On DHT, Peer exchange On Local peer discovery Off Peers per torrent 55 Torrents seeding at once 0: no limit Upload and download limits for all torrents None Extra trackers, added to every new torrent except private ones None DHT bootstrap nodes libtorrent's own Listening port (0 for any) 6890 Ask the router to forward the port (UPnP, NAT-PMP) Off Network adapter: torrents use only this one, such as a VPN's Any adapter New torrents: Choose files of magnet links before downloading Off New torrents: Seeding after download Don’t seed New torrents: Upload limit for each new torrent (KiB/s, 0 for none) 0: none Network adapter: choose your VPN's adapter, and torrents connect only through it. If the VPN disconnects, torrents stop finding peers rather than use your normal connection, and the screen says the adapter isn't connected; they go on once it is back. An adapter that is no longer on the computer stays chosen, shown as not found, until you choose another. If the listening port is taken, Apollo Download Manager uses the next free one, and the screen says which. With port mapping on, it shows whether the router answered and which port it forwarded."
+     "text": "Setting Default BitTorrent: off refuses torrents and magnet links On DHT, Peer exchange On Local peer discovery Off Peers per torrent 55 Torrents seeding at once 0: no limit Upload and download limits for all torrents None Extra trackers, added to every new torrent except private ones None DHT bootstrap nodes libtorrent's own Listening port (0 for any) 6890 Ask the router to forward the port (UPnP, NAT-PMP) Off Network adapter: torrents use only this one, such as a VPN's Any adapter New torrents: Choose files of magnet links before downloading Off New torrents: Seeding after download Don’t seed New torrents: Upload limit for each new torrent (KiB/s, 0 for none) 0: none Network adapter: choose your VPN's adapter, and torrents connect only through it. If the VPN disconnects, torrents stop finding peers rather than use your normal connection, and the screen says the adapter isn't connected; they go on once it is back. An adapter that is no longer on the computer stays chosen, shown as not found, until you choose another. Until you add a torrent, Apollo Download Manager connects to nothing for torrents: it doesn't listen, join the DHT or ask the router, and the screen says so. The first torrent, paused or not, starts all three, until Apollo Download Manager quits. If the listening port is taken, Apollo Download Manager uses the next free one, and the screen says which. With port mapping on, it shows whether the router answered and which port it forwarded."
     },
     {
      "anchor": "browser",
@@ -14602,7 +14624,7 @@
       },
       {
        "type": "text",
-       "text": " saves a report to a file you choose, to attach to a bug report."
+       "text": " saves a report to a file you choose, to attach to a bug report. A bug report on GitHub is public, and so is what you attach: read the file first, and leave out names, folders and screenshots with personal details. For a report you'd rather not make public, e-mail support@singlbase.com."
       }
      ]
     },
@@ -14727,7 +14749,7 @@
     {
      "anchor": "the-diagnostics-report",
      "heading": "The diagnostics report",
-     "text": "Settings, About and diagnostics shows the versions of Apollo Download Manager and its engines, what the download engine supports, and the recent log. Export diagnostics… saves a report to a file you choose, to attach to a bug report. Secrets are hidden: passwords, cookies, tokens, tracker passkeys and keys are removed from the report and from the log before anything is kept. Crash logs are kept on this computer only, in their own folder, newest first. Apollo Download Manager never sends anything anywhere: no telemetry, no automatic reports. Restart transfer engine and Restart torrent helper are there too, and ask first."
+     "text": "Settings, About and diagnostics shows the versions of Apollo Download Manager and its engines, what the download engine supports, and the recent log. Export diagnostics… saves a report to a file you choose, to attach to a bug report. A bug report on GitHub is public, and so is what you attach: read the file first, and leave out names, folders and screenshots with personal details. For a report you'd rather not make public, e-mail support@singlbase.com. Secrets are hidden: passwords, cookies, tokens, tracker passkeys and keys are removed from the report and from the log before anything is kept. Crash logs are kept on this computer only, in their own folder, newest first. Apollo Download Manager never sends anything anywhere: no telemetry, no automatic reports. Restart transfer engine and Restart torrent helper are there too, and ask first."
     }
    ],
    "file": "troubleshooting.md"
