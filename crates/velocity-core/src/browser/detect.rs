@@ -248,14 +248,15 @@ mod tests {
         }
     }
 
-    struct Dir(PathBuf);
+    /// A test's own folder, and its own registry key: `name` tells them apart from other tests'.
+    struct Dir(PathBuf, String);
 
     impl Dir {
         fn new(name: &str) -> Self {
             let p = std::env::temp_dir().join(format!("v2-detect-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&p);
             std::fs::create_dir_all(&p).unwrap();
-            Dir(p)
+            Dir(p, name.to_owned())
         }
 
         /// An executable stand-in at `rel`.
@@ -276,7 +277,11 @@ mod tests {
                 vec![self.0.join("usr/bin"), self.0.join("usr/local/bin")],
                 self.0.join("snap/bin"),
                 vec![self.0.join("flatpak/system"), self.0.join("flatpak/user")],
-                &format!(r"Software\VelocityV2Tests\detect-{}", std::process::id()),
+                &format!(
+                    r"Software\VelocityV2Tests\detect-{}-{}",
+                    self.1,
+                    std::process::id()
+                ),
             )
         }
     }
@@ -285,6 +290,14 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn each_test_folder_reads_a_registry_key_of_its_own() {
+        // Tests run in parallel: one that writes App Paths entries must not be seen by another
+        // (#538, "nothing installed" found the Windows test's Chrome).
+        let (a, b) = (Dir::new("key-a"), Dir::new("key-b"));
+        assert_ne!(a.finder().app_paths, b.finder().app_paths);
     }
 
     #[test]
