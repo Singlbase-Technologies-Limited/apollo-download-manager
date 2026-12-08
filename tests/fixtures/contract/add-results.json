@@ -19,7 +19,13 @@
         "path": "/home/user/Downloads/Documents/report.pdf",
         "suggestedName": "report (1).pdf"
       },
-      "kind": "conflict"
+      "kind": "conflict",
+      "stopped": {
+        "completedBytes": 1024,
+        "existingId": "d-0005",
+        "status": "failed",
+        "totalBytes": 4096
+      }
     },
     "source": "https://example.com/files/archive.zip"
   },

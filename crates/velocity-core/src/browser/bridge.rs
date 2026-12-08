@@ -614,9 +614,26 @@ mod tests {
     fn a_taken_name_asks_the_user_instead() {
         let conflict = AddOutcome::Conflict {
             check: DestinationCheck::sample(),
+            stopped: None,
         };
         assert_eq!(answer_added("a1", result(conflict)), None);
         assert_eq!(prompted("a1").result.unwrap(), json!({"action":"prompted"}));
+    }
+
+    #[test]
+    fn a_fresh_link_for_a_stopped_download_asks_the_user_too() {
+        // The Add dialog then offers to continue it (#540): the browser's answer is the same.
+        let fresh = AddOutcome::Conflict {
+            check: DestinationCheck::sample(),
+            stopped: Some(crate::manager::StoppedDownload {
+                existing_id: "d-1".to_owned(),
+                status: crate::domain::DownloadStatus::Failed,
+                completed_bytes: 1024,
+                total_bytes: Some(4096),
+            }),
+        };
+        assert_eq!(answer_added("a2", result(fresh)), None);
+        assert_eq!(prompted("a2").result.unwrap(), json!({"action":"prompted"}));
     }
 
     fn many(urls: &[&str]) -> serde_json::Value {
@@ -739,6 +756,7 @@ mod tests {
                 "https://e.example/2",
                 AddOutcome::Conflict {
                     check: DestinationCheck::sample(),
+                    stopped: None,
                 },
             ),
             at(

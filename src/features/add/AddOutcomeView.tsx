@@ -1,11 +1,21 @@
 import { Button } from '../../components/Button';
-import type { AddRequest } from '../../contract';
+import type { AddRequest, StoppedDownload } from '../../contract';
+import { formatBytes } from '../../lib/format';
 import { only, plural, type Outcome } from './outcome';
 
 const item = 'rounded-md bg-surface-2 px-3 py-2';
 
-/** What happened to each link that wasn't simply added. */
-export function AddOutcomeView({ outcome }: { outcome: Outcome }) {
+/** What happened to each link that wasn't simply added. `onContinue` continues a stopped download with its link (#540). */
+export function AddOutcomeView({
+  outcome,
+  continuing,
+  onContinue,
+}: {
+  outcome: Outcome;
+  /** The link being sent to a stopped download, while it is. */
+  continuing: string | null;
+  onContinue: (source: string, stopped: StoppedDownload) => void;
+}) {
   const direct = outcome.conflicts.filter((c) => !c.torrent);
   const torrents = outcome.conflicts.filter((c) => c.torrent);
   const listed = outcome.duplicates.filter((d) => !d.duplicate.canAddAnyway);
@@ -17,12 +27,23 @@ export function AddOutcomeView({ outcome }: { outcome: Outcome }) {
         <section>
           <p className="font-medium">{direct.length === 1 ? 'A file with this name already exists' : `${String(direct.length)} files already exist`}</p>
           <ul className="mt-2 space-y-1.5 text-xs">
-            {direct.map(({ source, check }) => (
+            {direct.map(({ source, check, stopped }) => (
               <li key={source} className={item}>
                 <p className="truncate font-medium">{check.path ?? check.directory}</p>
+                {stopped ? (
+                  // Offered first (#540): a fresh link for a stopped download's file, often the same file from a new token.
+                  <div className="mt-1.5 space-y-1.5">
+                    <p className="text-fg-muted">
+                      {`Your ${stopped.status === 'failed' ? 'failed' : 'paused'} download of this file stopped at ${formatBytes(stopped.completedBytes)}${stopped.totalBytes === null ? '' : ` of ${formatBytes(stopped.totalBytes)}`}. This link can continue it, if it is for the same file; a file of another size is refused and nothing is lost.`}
+                    </p>
+                    <Button size="sm" variant="primary" busy={continuing === source} disabled={continuing !== null} onClick={() => { onContinue(source, stopped); }}>
+                      {`Continue the stopped download (${formatBytes(stopped.completedBytes)} already done)`}
+                    </Button>
+                  </div>
+                ) : null}
                 <p className="mt-0.5 text-fg-muted">
                   {check.suggestedName ? `Keep both saves it as “${check.suggestedName}”.` : 'No free name is left for it in this folder.'}
-                  {check.partialDownloadExists && !check.fileExists ? ' Another download is saving a file with this name.' : ''}
+                  {check.partialDownloadExists && !check.fileExists && !stopped ? ' Another download is saving a file with this name.' : ''}
                 </p>
               </li>
             ))}

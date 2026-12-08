@@ -136,6 +136,9 @@ pub enum AddOutcome {
     /// The name is taken: nothing was added, and the check says what is there.
     Conflict {
         check: DestinationCheck,
+        /// A failed or paused download of the same kind holds the name: the new link may be a
+        /// fresh one for its file, and can continue it (#540).
+        stopped: Option<StoppedDownload>,
     },
     /// It was added before: nothing was added.
     Duplicate {
@@ -148,6 +151,20 @@ pub enum AddOutcome {
     NotFetched {
         error: TransferError,
     },
+}
+
+/// A stopped download a new link could continue (#540), through [`Manager::use_new_link`]. It is
+/// matched on its folder and file name alone, since a fresh link from a file host usually differs
+/// in its host and token; the engine refuses a file of another size. The old link isn't given.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StoppedDownload {
+    pub existing_id: String,
+    /// Failed or paused.
+    pub status: DownloadStatus,
+    /// What it already holds, kept when it continues.
+    pub completed_bytes: u64,
+    pub total_bytes: Option<u64>,
 }
 
 /// The download a new one would repeat.
@@ -231,6 +248,12 @@ impl AddResult {
                 "https://example.com/files/archive.zip",
                 AddOutcome::Conflict {
                     check: DestinationCheck::sample(),
+                    stopped: Some(StoppedDownload {
+                        existing_id: "d-0005".to_owned(),
+                        status: DownloadStatus::Failed,
+                        completed_bytes: 1024,
+                        total_bytes: Some(4096),
+                    }),
                 },
             ),
             result(
@@ -546,7 +569,10 @@ impl Manager {
         }
         let place = match self.place(link, &Self::choice(request), request.on_conflict)? {
             Placement::Placed(place) => place,
-            Placement::Conflict(check) => return Ok(AddOutcome::Conflict { check }),
+            Placement::Conflict(check) => {
+                let stopped = self.stopped_at(&check, kind);
+                return Ok(AddOutcome::Conflict { check, stopped });
+            }
         };
         let spec = TransferSpec {
             urls,
@@ -578,6 +604,31 @@ impl Manager {
         let [key] = key;
         Known::note(&mut known.links, key, self.listed(&id, false));
         Ok(AddOutcome::Added { id })
+    }
+
+    /// The newest failed or paused download of `kind` at the place `check` found taken (#540).
+    fn stopped_at(&self, check: &DestinationCheck, kind: DownloadKind) -> Option<StoppedDownload> {
+        let name = check.file_name.as_deref()?;
+        self.downloads
+            .values()
+            .filter(|d| d.direct().is_some() && d.record.kind == kind)
+            .filter(|d| {
+                matches!(
+                    d.record.status,
+                    DownloadStatus::Failed | DownloadStatus::Paused
+                )
+            })
+            .filter(|d| {
+                d.record.file_name.as_deref() == Some(name)
+                    && Path::new(&d.record.directory) == Path::new(&check.directory)
+            })
+            .max_by_key(|d| d.record.created_at_ms)
+            .map(|d| StoppedDownload {
+                existing_id: d.record.id.clone(),
+                status: d.record.status,
+                completed_bytes: d.record.progress.completed_bytes,
+                total_bytes: d.record.progress.total_bytes,
+            })
     }
 
     fn add_magnet(
@@ -663,7 +714,12 @@ impl Manager {
         };
         let place = match self.place_torrent(&choice, None)? {
             Placement::Placed(place) => place,
-            Placement::Conflict(check) => return Ok(AddOutcome::Conflict { check }),
+            Placement::Conflict(check) => {
+                return Ok(AddOutcome::Conflict {
+                    check,
+                    stopped: None,
+                })
+            }
         };
         let selection = MetalinkSelection {
             directory: place.directory,
@@ -698,7 +754,12 @@ impl Manager {
         };
         let place = match self.place_torrent(&choice, torrent.name.as_deref())? {
             Placement::Placed(place) => place,
-            Placement::Conflict(check) => return Ok(AddOutcome::Conflict { check }),
+            Placement::Conflict(check) => {
+                return Ok(AddOutcome::Conflict {
+                    check,
+                    stopped: None,
+                })
+            }
         };
         let added = TorrentRequest {
             trackers: self.fetched_trackers(&torrent.origin),

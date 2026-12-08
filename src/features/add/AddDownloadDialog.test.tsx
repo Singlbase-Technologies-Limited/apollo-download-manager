@@ -126,7 +126,7 @@ describe('the Add download dialog', () => {
       addResults: (request) =>
         request.links.map((source) =>
           request.onConflict === 'ask'
-            ? ({ source, outcome: { kind: 'conflict', check } } as AddResult)
+            ? ({ source, outcome: { kind: 'conflict', check, stopped: null } } as AddResult)
             : { source, outcome: { kind: 'added', id: 'd-0009' } },
         ),
     });
@@ -143,10 +143,44 @@ describe('the Add download dialog', () => {
     await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull(); });
   });
 
+  it('offers first to continue a stopped download with a fresh link for its file, and adds nothing (#540)', async () => {
+    const user = userEvent.setup();
+    const check = { ...(fixture('destination-check.json') as object), fileName: 'a.zip', suggestedName: 'a (1).zip', fileExists: false, partialDownloadExists: true };
+    const stopped = { existingId: 'd-0005', status: 'failed', completedBytes: 1024 * 1024, totalBytes: 4 * 1024 * 1024 };
+    const state = installFakeBackend({
+      addResults: (request) => request.links.map((source) => ({ source, outcome: { kind: 'conflict', check, stopped } }) as AddResult),
+    });
+    renderApp();
+    const dialog = await openDialog(user);
+    const fresh = 'https://cdn.example.net/a.zip?token=new';
+    await paste(user, within(dialog).getByRole('textbox', { name: 'Links' }), fresh);
+    await user.click(within(dialog).getByRole('button', { name: 'Start download' }));
+    const go = await within(dialog).findByRole('button', { name: 'Continue the stopped download (1.0 MiB already done)' });
+    // Offered first: before the footer's rename.
+    const buttons = within(dialog).getAllByRole('button').map((b) => b.textContent);
+    expect(buttons.indexOf(go.textContent)).toBeLessThan(buttons.indexOf('Keep both (rename)'));
+    await user.click(go);
+    await waitFor(() => { expect(callsOf(state, 'use_new_link').map((c) => c.args)).toEqual([{ id: 'd-0005', link: fresh }]); });
+    expect(requests(state)).toHaveLength(1);
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull(); });
+  });
+
+  it('never offers to continue when no stopped download holds the name (#540)', async () => {
+    const user = userEvent.setup();
+    const check = { ...(fixture('destination-check.json') as object), fileName: 'a.zip', suggestedName: 'a (1).zip' };
+    installFakeBackend({ addResults: (request) => request.links.map((source) => ({ source, outcome: { kind: 'conflict', check, stopped: null } }) as AddResult) });
+    renderApp();
+    const dialog = await openDialog(user);
+    await paste(user, within(dialog).getByRole('textbox', { name: 'Links' }), 'https://example.com/a.zip');
+    await user.click(within(dialog).getByRole('button', { name: 'Start download' }));
+    expect(await within(dialog).findByText('A file with this name already exists')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: /Continue the stopped download/ })).toBeNull();
+  });
+
   it('shows a taken name at the path the native side joined, never mixing separators (#277)', async () => {
     const user = userEvent.setup();
     const check = windowsCheck('WinFormClient.png');
-    installFakeBackend({ addResults: (request) => request.links.map((source) => ({ source, outcome: { kind: 'conflict', check } }) as AddResult) });
+    installFakeBackend({ addResults: (request) => request.links.map((source) => ({ source, outcome: { kind: 'conflict', check, stopped: null } }) as AddResult) });
     renderApp();
     const dialog = await openDialog(user);
     await paste(user, within(dialog).getByRole('textbox', { name: 'Links' }), 'ftp://example.com/WinFormClient.png');
@@ -397,7 +431,7 @@ describe('duplicates', () => {
         request.links.map((source): AddResult => {
           const conflict = request.onConflict === 'ask';
           const again = !request.allowDuplicate;
-          if (nameFirst ? conflict : conflict && !again) return { source, outcome: { kind: 'conflict', check } } as AddResult;
+          if (nameFirst ? conflict : conflict && !again) return { source, outcome: { kind: 'conflict', check, stopped: null } } as AddResult;
           if (again) return { source, outcome: { kind: 'duplicate', duplicate } } as AddResult;
           return { source, outcome: { kind: 'added', id: 'd-0009' } };
         }),
@@ -568,7 +602,7 @@ describe('torrents', () => {
     const check = windowsCheck('album');
     installFakeBackend({
       chosenTorrents: ['/t/album.torrent'],
-      addResults: (request) => request.torrentFiles.map((source) => ({ source, outcome: { kind: 'conflict', check } }) as AddResult),
+      addResults: (request) => request.torrentFiles.map((source) => ({ source, outcome: { kind: 'conflict', check, stopped: null } }) as AddResult),
     });
     renderApp();
     const dialog = await openDialog(user);

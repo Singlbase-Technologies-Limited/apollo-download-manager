@@ -5490,7 +5490,10 @@ mod adding {
     use super::*;
     use crate::destination::{FolderSettings, OnConflict};
     use crate::domain::CategoryMove;
-    use crate::manager::adding::{AddOutcome, AddRequest, Duplicate, FileChoice, MAX_ADD};
+    use crate::manager::adding::{
+        AddOutcome, AddRequest, Duplicate, FileChoice, StoppedDownload, MAX_ADD,
+    };
+    use crate::naming::PART_FILE_SUFFIX;
     use crate::seeding::SeedPolicy;
     use crate::torrent::bencode::{encode, Value};
     use crate::torrent::tests::{file, multi, sha1_hex, torrent};
@@ -5656,7 +5659,7 @@ mod adding {
         fs::write(s.dir.join("a.zip"), b"mine").unwrap();
         let ask = links(&["https://example.com/a.zip"]);
         let results = s.m.add_request(&ask, T0).unwrap();
-        let AddOutcome::Conflict { check } = &results[0].outcome else {
+        let AddOutcome::Conflict { check, .. } = &results[0].outcome else {
             panic!("{:?}", results[0].outcome);
         };
         assert!(check.file_exists);
@@ -5673,6 +5676,99 @@ mod adding {
             Some("a (1).zip")
         );
         assert_eq!(fs::read(s.dir.join("a.zip")).unwrap(), b"mine");
+    }
+
+    /// Adds `link`, lets 1 KiB of 4 KiB arrive, and leaves the download `how`: failed with its
+    /// part file kept (the engine's, written here by hand), or paused. Its id.
+    fn stopped_at_a_quarter(s: &mut Setup, link: &str, how: DownloadStatus) -> String {
+        let id = added(&s.m.add_request(&links(&[link]), T0).unwrap()[0].outcome);
+        s.m.pump(T0);
+        s.direct.progress(TransferId(1), 1024, Some(4096));
+        s.m.pump(T0 + 1);
+        match how {
+            DownloadStatus::Failed => {
+                fs::write(s.dir.join(format!("a.zip{PART_FILE_SUFFIX}")), [0; 1024]).unwrap();
+                let expired = TransferError::new(FailureClass::Permanent, Some(404), "Gone");
+                s.direct.fail(TransferId(1), expired);
+            }
+            DownloadStatus::Paused => s.m.pause(&id).unwrap(),
+            other => panic!("{other:?}"),
+        }
+        s.m.pump(T0 + 2);
+        assert_eq!(s.m.get(&id).unwrap().status, how);
+        id
+    }
+
+    fn stopped(outcome: &AddOutcome) -> Option<&StoppedDownload> {
+        let AddOutcome::Conflict { stopped, .. } = outcome else {
+            panic!("{outcome:?}");
+        };
+        stopped.as_ref()
+    }
+
+    #[test]
+    fn a_fresh_link_for_a_failed_or_paused_download_offers_to_continue_it() {
+        for how in [DownloadStatus::Failed, DownloadStatus::Paused] {
+            let mut s = setup(&format!("continue-{how:?}"));
+            let id = stopped_at_a_quarter(&mut s, "https://example.com/a.zip?token=old", how);
+            // Another server and another token: file hosts hand out links on other nodes (#540).
+            let fresh = links(&["https://cdn.example.net/files/a.zip?token=new"]);
+            let results = s.m.add_request(&fresh, T0 + 3).unwrap();
+            assert_eq!(
+                stopped(&results[0].outcome),
+                Some(&StoppedDownload {
+                    existing_id: id,
+                    status: how,
+                    completed_bytes: 1024,
+                    total_bytes: Some(4096),
+                }),
+                "{how:?}"
+            );
+            assert_eq!(s.db.downloads().unwrap().len(), 1, "nothing added");
+        }
+    }
+
+    #[test]
+    fn running_and_finished_downloads_and_other_kinds_are_never_offered() {
+        // Running: the name is taken by a download still at work.
+        let mut s = setup("continue-running");
+        added(
+            &s.m.add_request(&links(&["https://example.com/a.zip"]), T0)
+                .unwrap()[0]
+                .outcome,
+        );
+        s.m.pump(T0);
+        let fresh = links(&["https://example.com/a.zip?token=new"]);
+        assert_eq!(
+            stopped(&s.m.add_request(&fresh, T0 + 1).unwrap()[0].outcome),
+            None
+        );
+
+        // Finished: the file itself is there.
+        let mut s = setup("continue-done");
+        let id = added(
+            &s.m.add_request(&links(&["https://example.com/a.zip"]), T0)
+                .unwrap()[0]
+                .outcome,
+        );
+        s.m.pump(T0);
+        fs::write(s.dir.join("a.zip"), b"done").unwrap();
+        s.direct.complete(TransferId(1));
+        s.m.pump(T0 + 1);
+        assert_eq!(s.m.get(&id).unwrap().status, DownloadStatus::Completed);
+        assert_eq!(
+            stopped(&s.m.add_request(&fresh, T0 + 2).unwrap()[0].outcome),
+            None
+        );
+
+        // Another kind: an FTP link can't continue an HTTPS download.
+        let mut s = setup("continue-kind");
+        stopped_at_a_quarter(&mut s, "https://example.com/a.zip", DownloadStatus::Paused);
+        let ftp = links(&["ftp://files.example.com/a.zip"]);
+        assert_eq!(
+            stopped(&s.m.add_request(&ftp, T0 + 3).unwrap()[0].outcome),
+            None
+        );
     }
 
     #[test]
@@ -6038,7 +6134,7 @@ mod adding {
             ..AddRequest::default()
         };
         let results = s.m.add_request(&request, T0).unwrap();
-        let AddOutcome::Conflict { check } = &results[0].outcome else {
+        let AddOutcome::Conflict { check, .. } = &results[0].outcome else {
             panic!("{:?}", results[0].outcome);
         };
         assert_eq!(check.file_name.as_deref(), Some("album"));
