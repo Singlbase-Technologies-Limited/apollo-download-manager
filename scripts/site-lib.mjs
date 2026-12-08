@@ -141,13 +141,43 @@ const FILES = [
   { kind: 'rpm', test: /\.rpm$/i, label: 'Linux: .rpm', note: 'Fedora, openSUSE' },
 ];
 
+/** The newest published release, a pre-release too; drafts are never published. */
+const newestRelease = (releases) =>
+  (releases ?? []).filter((r) => !r.draft).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)))[0] ?? null;
+
+/**
+ * The tag the online user guide is built from (#549): the newest published release's, the one the Download page
+ * offers, so the guide describes the version people can download; `null` without one.
+ * @param {object[] | null} releases
+ */
+export function pickGuideTag(releases) {
+  const tag = newestRelease(releases)?.tag_name ?? null;
+  const [major, minor] = (/^v?(\d+)\.(\d+)\./.exec(tag ?? '') ?? []).slice(1).map(Number);
+  // A guide older than 0.3.0 predates its groups (#488) and the split of its pages (#425): this site can't build it.
+  return tag !== null && (major > 0 || minor >= 3) ? tag : null;
+}
+
+/**
+ * The user guide's files (docs/user/*.md) at `tag`, read with `git(args)`, which runs git with an argument list and
+ * returns its output; `null` when the tag can't be read, such as in a clone without its tags (#549).
+ * @param {string} tag
+ * @param {(args: string[]) => string} git
+ */
+export function guideAt(tag, git) {
+  try {
+    const names = git(['ls-tree', '--name-only', tag, 'docs/user/']).split('\n').filter((n) => /^docs\/user\/[^/]+\.md$/.test(n));
+    return Object.fromEntries(names.map((n) => [n.slice('docs/user/'.length), git(['show', `${tag}:${n}`]).replace(/\r\n/g, '\n')]));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The newest published release's downloads, from GitHub's releases API; `null` without one.
  * @param {object[] | null} releases
  */
 export function pickDownloads(releases) {
-  const published = (releases ?? []).filter((r) => !r.draft).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)));
-  const r = published[0];
+  const r = newestRelease(releases);
   if (!r) return null;
   const files = [];
   for (const f of FILES) {
@@ -371,14 +401,20 @@ function guideNav(groups, pages, current, href) {
 
 /**
  * Every file of the site, by its path: HTML pages, the sitemap, robots.txt, the stylesheet, the logo and the scripts.
- * @param {{ releases: object[] | null }} input the GitHub releases, or `null` when unknown
+ * The user guide comes from `guide`, the newest release's files (#549), or from docs/user/ as it is now without one.
+ * A screen whose section a release's guide doesn't have yet is left out, and named in `notices`; from docs/user/ it
+ * is an error, so an author sees it.
+ * @param {{ releases: object[] | null, guide?: { tag?: string, files: Record<string, string> }, notices?: string[] }} input
+ *   the GitHub releases, or `null` when unknown
  */
-export function buildSite({ releases }) {
-  const guideFiles = Object.fromEntries(
-    readdirSync(new URL('docs/user/', root))
-      .filter((f) => f.endsWith('.md'))
-      .map((f) => [f, read(`docs/user/${f}`)]),
-  );
+export function buildSite({ releases, guide: guideSource, notices = [] }) {
+  const guideFiles =
+    guideSource?.files ??
+    Object.fromEntries(
+      readdirSync(new URL('docs/user/', root))
+        .filter((f) => f.endsWith('.md'))
+        .map((f) => [f, read(`docs/user/${f}`)]),
+    );
   // The guide's groups and order come from docs/user/README.md, as in the app (#488).
   const { groups: guideGroups, pages: guide } = buildGuide(guideFiles);
   const out = {};
@@ -428,11 +464,14 @@ export function buildSite({ releases }) {
     if (!order.includes(p.id)) throw new Error(`docs/user/${p.file}: the guide's sidebar doesn't list it`);
     const path = p.id === 'index' ? 'guide/index.html' : `guide/${p.id}/index.html`;
     const href = pageHref(path);
-    const shown = content.guide[p.id] ?? {};
-    const afterHeading = (id) => (shown[id] ? screenFigure(shown[id], '../'.repeat(path.split('/').length - 1)) : '');
+    const shown = { ...(content.guide[p.id] ?? {}) };
     for (const id of Object.keys(shown)) {
-      if (!p.blocks.some((b) => b.type === 'heading' && b.id === id)) throw new Error(`site/content/screens.json: guide ${p.id} has no heading ${id}`);
+      if (p.blocks.some((b) => b.type === 'heading' && b.id === id)) continue;
+      if (!guideSource?.tag) throw new Error(`site/content/screens.json: guide ${p.id} has no heading ${id}`);
+      notices.push(`site/content/screens.json: guide ${p.id} has no heading ${id} in ${guideSource.tag}; its screen is left out`);
+      delete shown[id];
     }
+    const afterHeading = (id) => (shown[id] ? screenFigure(shown[id], '../'.repeat(path.split('/').length - 1)) : '');
     const group = guideGroups.find((g) => g.pages.includes(p.id))?.title;
     const at = order.indexOf(p.id);
     const neighbour = (id) => id && { href: href({ page: id }), title: id === 'index' ? 'Introduction' : guide.find((g) => g.id === id).title };
