@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
+#[cfg(not(windows))]
 use tauri_plugin_notification::NotificationExt;
 use velocity_core::app_settings::{
     AppearanceSettings, GeneralSettings, NotificationSettings, ShellSettings,
@@ -112,14 +113,50 @@ impl ShellState {
             return;
         };
         for notice in waiting {
-            // A desktop without a notification service still runs every download.
-            let _ = app
-                .notification()
-                .builder()
-                .title(notice.title)
-                .body(notice.body)
-                .show();
+            show_notice(app, &notice.title, &notice.body);
         }
+    }
+}
+
+/// Shows one desktop notification. A desktop without a notification service still runs every
+/// download, so a failure is only logged.
+#[cfg(not(windows))]
+fn show_notice(app: &AppHandle, title: &str, body: &str) {
+    if let Err(e) = app.notification().builder().title(title).body(body).show() {
+        tracing::debug!("a notification wasn't shown: {e}");
+    }
+}
+
+/// Shows one Windows notification as tauri-plugin-notification 2.7.0 does (through notify-rust
+/// 4.18.2: silent, short, the body on the second line, the app's identifier once installed), but
+/// without the Activated and Dismissed handlers notify-rust always adds: each of those keeps about
+/// 3 handles in the app for good, and the app never listens to them (#541).
+#[cfg(windows)]
+fn show_notice(app: &AppHandle, title: &str, body: &str) {
+    use tauri_winrt_notification::{Duration, Toast};
+    let toast = Toast::new(&windows_app_id(app))
+        .title(title)
+        .text1("")
+        .text2(body)
+        .sound(None)
+        .duration(Duration::Short);
+    if let Err(e) = toast.show() {
+        tracing::debug!("a notification wasn't shown: {e:?}");
+    }
+}
+
+/// The plugin's choice: the app's identifier once installed, PowerShell's in a build run from
+/// `target`, where the identifier isn't registered with Windows.
+#[cfg(windows)]
+fn windows_app_id(app: &AppHandle) -> String {
+    let from_target = tauri::utils::platform::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.to_path_buf()))
+        .is_some_and(|dir| dir.ends_with("target/debug") || dir.ends_with("target/release"));
+    if from_target {
+        tauri_winrt_notification::Toast::POWERSHELL_APP_ID.to_owned()
+    } else {
+        app.config().identifier.clone()
     }
 }
 
