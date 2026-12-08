@@ -167,7 +167,7 @@ async function tourChecks() {
         await page.waitForTimeout(350);
         const shape = await page.evaluate(() => {
           const bubble = document.querySelector('[data-testid="guide-tour"] [role="dialog"]')?.getBoundingClientRect();
-          const ring = document.querySelector('[data-testid="guide-tour"] .ring-2')?.getBoundingClientRect();
+          const ring = document.querySelector('[data-testid="guide-tour"] [data-spotlight="light"]')?.getBoundingClientRect();
           const id = document.querySelector('#guide-step-title')?.textContent ?? '';
           return { bubble: bubble && { l: bubble.left, t: bubble.top, r: bubble.right, b: bubble.bottom }, ring: ring && { l: ring.left, t: ring.top, r: ring.right, b: ring.bottom }, id, vw: innerWidth, vh: innerHeight };
         });
@@ -213,6 +213,27 @@ async function tipChecks() {
       const t = await toast.boundingBox();
       check(`tip ${label} ${theme}: the notification is above the card`, Boolean(t && box && t.y + t.height <= box.y + 1), `${JSON.stringify(t)} vs ${JSON.stringify(box)}`);
       await shot(page, `tip-${label}-${theme}`);
+      await ctx.close();
+    }
+  }
+  // A "Show me" tip (#546): its button lights the control it is about, with the bubble beside it in the window.
+  for (const theme of ['light', 'dark']) {
+    for (const [label, w, h] of [
+      ['min-960x600', 960, 600],
+      ['laptop-1366x768', 1366, 768],
+    ]) {
+      const { ctx, page } = await newPage(w, h);
+      await open(page, `fresh=1&theme=${theme}&tip=whenFinished`);
+      const card = page.getByRole('region', { name: 'Tip' });
+      await card.getByRole('button', { name: 'Show me' }).click();
+      const bubble = page.getByRole('dialog', { name: 'When downloads finish' });
+      await bubble.waitFor();
+      await page.waitForTimeout(400);
+      const b = await bubble.boundingBox();
+      const lit = await page.locator('[data-tour="whenFinished"]').boundingBox();
+      check(`show-me ${label} ${theme}: the bubble is in the window`, Boolean(b && b.x >= 0 && b.y >= 0 && b.x + b.width <= w && b.y + b.height <= h), JSON.stringify(b));
+      check(`show-me ${label} ${theme}: the lit control is on screen and not under the bubble`, Boolean(lit && b && lit.width > 0 && (lit.y + lit.height <= b.y + 1 || lit.y >= b.y + b.height - 1 || lit.x + lit.width <= b.x + 1 || lit.x >= b.x + b.width - 1)), `${JSON.stringify(lit)} vs ${JSON.stringify(b)}`);
+      await shot(page, `show-me-${label}-${theme}`);
       await ctx.close();
     }
   }

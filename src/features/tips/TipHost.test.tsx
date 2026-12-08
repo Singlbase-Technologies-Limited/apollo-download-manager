@@ -10,17 +10,19 @@ import { INITIAL_LIST, useDownloadsStore } from '../../stores/downloads';
 import { useUiStore } from '../../stores/ui';
 import { callsOf, emptySnapshot, fixture, installFakeBackend, setUp } from '../../test/fakeBackend';
 import { makeRecord } from '../../test/records';
+import { TipIdSchema } from '../../contract';
 import { mayShow, TIPS, useTipStore } from './tips';
 
 // #460. PO decisions, 2026-11-17: a card in the corner; a Tips page under Help; no tips before the guide is seen;
-// none that repeats the guide: so three tips, network, tray and magnet files.
+// none that repeats the guide: so three tips, network, tray and magnet files. #546 (PO decision 2026-12-08, "Build
+// all 9"): nine more, three that turn a setting on and six "Show me" tips.
 beforeEach(() => {
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     value: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
   });
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1366 });
-  useUiStore.setState({ view: 'all', categoryFilter: null, layout: { ...DEFAULT_LAYOUT }, detailsId: null, settingsOpen: false, tourStep: null });
+  useUiStore.setState({ view: 'all', categoryFilter: null, layout: { ...DEFAULT_LAYOUT }, detailsId: null, settingsOpen: false, tourStep: null, guide: null, spotlight: null });
   useDownloadsStore.setState({ snapshot: null, error: null, ...INITIAL_LIST });
   useTipStore.setState({ pending: null, current: null, sessionUsed: false, pageOpen: false });
 });
@@ -47,8 +49,9 @@ describe('which tip may show (#460)', () => {
     expect(mayShow('closeToTray', { ...ctx, tray: false })).toBe(false);
   });
 
-  it('has exactly the three tips the guide doesn’t show', () => {
-    expect(TIPS.map((t) => t.id)).toEqual(['restartOnNetwork', 'closeToTray', 'chooseMagnetFiles']);
+  it('has the three tips of #460 and the nine of #546, none that the guide shows', () => {
+    expect(TIPS.map((t) => t.id)).toEqual(TipIdSchema.options);
+    expect(TIPS.filter((t) => t.kind === 'show').map((t) => t.id)).toEqual(['whenFinished', 'freshLink', 'speedLimit', 'checksum', 'mirrors', 'chooseColumns']);
   });
 });
 
@@ -163,13 +166,75 @@ describe('Help, then Tips (#460)', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Tips' }));
     const page = await screen.findByRole('dialog', { name: 'Tips' });
     const items = within(page).getAllByRole('listitem');
-    expect(items.map((li) => within(li).getByRole('heading').textContent)).toEqual(['When the connection drops', 'Downloading with the window closed', 'Choosing a torrent’s files']);
-    expect(items.map((li) => li.textContent.match(/Not shown yet|Shown|Dismissed/)?.[0])).toEqual(['Not shown yet', 'Shown', 'Dismissed']);
+    expect(items.map((li) => within(li).getByRole('heading').textContent)).toEqual(TIPS.map((t) => t.title));
+    expect(items.slice(0, 3).map((li) => li.textContent.match(/Not shown yet|Shown|Dismissed/)?.[0])).toEqual(['Not shown yet', 'Shown', 'Dismissed']);
+    expect(within(items[6] as HTMLElement).getByRole('button', { name: 'Show me' })).toBeTruthy();
     await user.click(within(items[2] as HTMLElement).getByRole('button', { name: 'Show me the files first' }));
     await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(state.appSettings.newTorrents.chooseFilesForMagnets).toBe(true);
     expect(within(items[2] as HTMLElement).getByRole('button', { name: 'Already on' })).toBeTruthy();
     await user.click(within(page).getByRole('checkbox', { name: /Show tips/ }));
     expect(callsOf(state, 'set_tips').at(-1)?.args.tips).toMatchObject({ enabled: false });
+  });
+});
+
+describe('the tips of #546', () => {
+  const failedLink = (): DownloadsSnapshot => ({
+    ...emptySnapshot(),
+    downloads: [makeRecord({ id: 'd-1', status: 'failed', error: { class: 'permanent', httpStatus: 403, message: 'The server refused the link.', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false } })],
+  });
+  const threeRunning = (): DownloadsSnapshot => ({
+    ...emptySnapshot(),
+    downloads: ['a', 'b', 'c'].map((id) => makeRecord({ id, status: 'downloading', secondsLeft: 60, speedLimitBps: null, createdAtMs: 0 })),
+  });
+
+  it('a "Show me" tip opens the guide where the feature is, and changes no setting', async () => {
+    const state = installFakeBackend({ snapshot: failedLink(), appSettings: allOff() });
+    const user = userEvent.setup();
+    render(<App client={createQueryClient()} />);
+    const card = await screen.findByRole('region', { name: 'Tip' });
+    expect(card.textContent).toContain('a fresh link');
+    await user.click(within(card).getByRole('button', { name: 'Show me' }));
+    const guide = await screen.findByRole('dialog', { name: 'User guide' });
+    expect(within(guide).getByRole('heading', { name: 'When the link expired' })).toBeTruthy();
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(callsOf(state, 'set_settings')).toEqual([]);
+    expect(state.settings.tips.dismissed).toEqual(['freshLink']);
+  });
+
+  it('a "Show me" tip lights the control it is about, and Got it puts the window back', async () => {
+    const state = installFakeBackend({ snapshot: threeRunning(), appSettings: allOff() });
+    const user = userEvent.setup();
+    render(<App client={createQueryClient()} />);
+    const card = await screen.findByRole('region', { name: 'Tip' });
+    expect(card.textContent).toContain('When downloads finish');
+    await user.click(within(card).getByRole('button', { name: 'Show me' }));
+    const bubble = await screen.findByRole('dialog', { name: 'When downloads finish' });
+    expect(document.querySelector('[data-tour="whenFinished"]')).not.toBeNull();
+    await user.click(within(bubble).getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByRole('dialog', { name: 'When downloads finish' })).toBeNull();
+    expect(callsOf(state, 'set_settings')).toEqual([]);
+  });
+
+  it('the 3rd link from the browser confirmed in the Add dialog asks for the tip to skip it', () => {
+    const tips = useTipStore.getState();
+    tips.browserLinkAdded();
+    tips.browserLinkAdded();
+    expect(useTipStore.getState().pending).toBeNull();
+    tips.browserLinkAdded();
+    expect(useTipStore.getState().pending).toBe('skipAddDialog');
+  });
+
+  it('turns Ask before adding off from its button', async () => {
+    const settings = allOff();
+    const state = installFakeBackend({ snapshot: emptySnapshot(), appSettings: { ...settings, browser: { ...settings.browser, acceptRequests: true, confirmBeforeAdding: true } } });
+    const user = userEvent.setup();
+    render(<App client={createQueryClient()} />);
+    await screen.findByText('No downloads yet');
+    act(() => { useTipStore.getState().request('skipAddDialog'); });
+    const card = await screen.findByRole('region', { name: 'Tip' });
+    await user.click(within(card).getByRole('button', { name: 'Start them at once' }));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(state.appSettings.browser.confirmBeforeAdding).toBe(false);
   });
 });

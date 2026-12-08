@@ -9,6 +9,7 @@ import { ERROR_MESSAGES } from '../../lib/errors';
 import { createQueryClient } from '../../lib/queries';
 import { useDownloadsStore } from '../../stores/downloads';
 import { useUiStore } from '../../stores/ui';
+import { useTipStore } from '../tips/tips';
 import { callsOf, emptySnapshot, fixture, installFakeBackend, sendFromBrowser, type FakeState } from '../../test/fakeBackend';
 import { chooseOption } from '../../test/select';
 
@@ -626,6 +627,7 @@ describe('torrents', () => {
 
   it('opens with a link the browser sent, which is sent back as from the browser (#65)', async () => {
     const state = installFakeBackend();
+    useTipStore.setState({ browserLinks: 0 });
     renderApp();
     await screen.findByRole('button', { name: 'Add download' });
     await act(() => sendFromBrowser(state, fixture('browser-request.json')));
@@ -636,6 +638,8 @@ describe('torrents', () => {
     await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Start download' }));
     await waitFor(() => { expect(requests(state)).toHaveLength(1); });
     expect(requests(state)[0]).toMatchObject({ links: ['https://example.com/files/archive.zip'], referrer: 'https://example.com/page', fromBrowser: true });
+    // Counted towards the tip to skip this dialog, which the 3rd asks for (#546).
+    await waitFor(() => { expect(useTipStore.getState().browserLinks).toBe(1); });
   });
 
   // #365 (regression): a link sent while the window holds others from the browser joins them; none is lost.

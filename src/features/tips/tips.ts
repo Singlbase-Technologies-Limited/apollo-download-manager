@@ -2,6 +2,10 @@
  * The tips (#460): one sentence about a feature the user may not know, shown at the moment it helps, in a card
  * in the corner (PO decisions on #460, 2026-11-17). None repeats what the guide after Get started shows (#463), and none
  * shows before the guide was finished or skipped.
+ *
+ * Two kinds (#546, PO decision 2026-12-08: "Build all 9"): a setting tip turns its feature on; a "Show me" tip, for a
+ * feature without a switch, lights the control on the window or opens the guide where the feature is, and changes
+ * nothing by itself.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
@@ -11,23 +15,45 @@ import type { GuideState, Settings, ShellSettings, TipId, TipsSettings } from '.
 import { api } from '../../lib/api';
 import { toApiError } from '../../lib/errors';
 import { keys } from '../../lib/queries';
+import { useUiStore, type SpotlightId } from '../../stores/ui';
 
-export interface TipDef {
+interface TipBase {
   id: TipId;
   /** Where the Tips page lists it. */
   title: string;
   text: string;
+  /** Only where the desktop has a tray. */
+  needsTray: boolean;
+}
+
+/** A tip whose button turns its feature on. */
+export interface SettingTip extends TipBase {
+  kind: 'setting';
   /** The button that turns the feature on. */
   action: string;
   /** Whether the feature is still off, so the tip still helps. */
   helps: (s: Settings) => boolean;
   turnOn: (s: Settings) => Settings;
-  /** Only where the desktop has a tray. */
-  needsTray: boolean;
 }
+
+/** Where a "Show me" tip takes the user: a control lit on the window, or the guide's section on the feature. */
+export type ShowTarget = { spotlight: SpotlightId } | { guide: string; anchor: string };
+
+/** A tip about a feature without a switch: its button shows where the feature is (#546). */
+export interface ShowTip extends TipBase {
+  kind: 'show';
+  action: 'Show me';
+  helps: (s: Settings) => boolean;
+  show: ShowTarget;
+}
+
+export type TipDef = SettingTip | ShowTip;
+
+const always = () => true;
 
 export const TIPS: readonly TipDef[] = [
   {
+    kind: 'setting',
     id: 'restartOnNetwork',
     title: 'When the connection drops',
     text: 'A download stopped because the connection dropped. Apollo DM can wait, and restart downloads by itself when the network is back.',
@@ -37,6 +63,7 @@ export const TIPS: readonly TipDef[] = [
     needsTray: false,
   },
   {
+    kind: 'setting',
     id: 'closeToTray',
     title: 'Downloading with the window closed',
     text: 'Closing the window can keep Apollo DM running in the tray, so your downloads carry on.',
@@ -46,12 +73,104 @@ export const TIPS: readonly TipDef[] = [
     needsTray: true,
   },
   {
+    kind: 'setting',
     id: 'chooseMagnetFiles',
     title: 'Choosing a torrent’s files',
     text: 'Apollo DM can show a magnet link’s files before it downloads them, so you take only the ones you want.',
     action: 'Show me the files first',
     helps: (s) => !s.newTorrents.chooseFilesForMagnets,
     turnOn: (s) => ({ ...s, newTorrents: { ...s.newTorrents, chooseFilesForMagnets: true } }),
+    needsTray: false,
+  },
+  // #546
+  {
+    kind: 'setting',
+    id: 'skipAddDialog',
+    title: 'Links from the browser, at once',
+    text: 'Links from your browser can start downloading at once, without the Add dialog. Torrents still ask first.',
+    action: 'Start them at once',
+    helps: (s) => s.browser.acceptRequests && s.browser.confirmBeforeAdding,
+    turnOn: (s) => ({ ...s, browser: { ...s.browser, confirmBeforeAdding: false } }),
+    needsTray: false,
+  },
+  {
+    kind: 'setting',
+    id: 'keepAwake',
+    title: 'Long downloads and sleep',
+    text: 'A download has more than half an hour to go. Apollo DM can keep the computer from going to sleep until it’s done.',
+    action: 'Keep it awake',
+    helps: (s) => !s.general.keepAwake,
+    turnOn: (s) => ({ ...s, general: { ...s.general, keepAwake: true } }),
+    needsTray: false,
+  },
+  {
+    kind: 'setting',
+    id: 'startAtLogin',
+    title: 'Carrying on after a restart',
+    text: 'Downloads were still waiting from last time. Apollo DM can start with your computer, so they carry on by themselves.',
+    action: 'Start with the computer',
+    helps: (s) => !s.general.startAtLogin,
+    turnOn: (s) => ({ ...s, general: { ...s.general, startAtLogin: true } }),
+    needsTray: false,
+  },
+  {
+    kind: 'show',
+    id: 'whenFinished',
+    title: 'When downloads finish',
+    text: 'When downloads finish, Apollo DM can put the computer to sleep, shut it down, or close. The button at the bottom of the window chooses it.',
+    action: 'Show me',
+    helps: always,
+    show: { spotlight: 'whenFinished' },
+    needsTray: false,
+  },
+  {
+    kind: 'show',
+    id: 'freshLink',
+    title: 'A link that stopped working',
+    text: 'A download’s link stopped working. Get a fresh link from the website, and Apollo DM continues the download from where it stopped.',
+    action: 'Show me',
+    helps: always,
+    show: { guide: 'resume', anchor: 'when-the-link-expired' },
+    needsTray: false,
+  },
+  {
+    kind: 'show',
+    id: 'speedLimit',
+    title: 'A speed limit for one download',
+    text: 'One download can have a speed limit of its own, so the others get more of your connection.',
+    action: 'Show me',
+    helps: always,
+    show: { guide: 'add-a-download', anchor: 'before-you-add' },
+    needsTray: false,
+  },
+  {
+    kind: 'show',
+    id: 'checksum',
+    title: 'Checking a file',
+    text: 'When a website gives a checksum for a file, add it with the link, and Apollo DM checks the finished file against it.',
+    action: 'Show me',
+    helps: always,
+    show: { guide: 'add-a-download', anchor: 'before-you-add' },
+    needsTray: false,
+  },
+  {
+    kind: 'show',
+    id: 'mirrors',
+    title: 'Mirrors for large files',
+    text: 'A large file can come from several mirrors at once, when the website offers more than one link for it.',
+    action: 'Show me',
+    helps: always,
+    show: { guide: 'add-a-download', anchor: 'mirrors' },
+    needsTray: false,
+  },
+  {
+    kind: 'show',
+    id: 'chooseColumns',
+    title: 'Choosing the columns',
+    text: 'The list can show more columns, such as the folder, the average speed or when a download finished.',
+    action: 'Show me',
+    helps: always,
+    show: { spotlight: 'columns' },
     needsTray: false,
   },
 ];
@@ -93,6 +212,9 @@ interface TipStore {
   show: (id: TipId) => void;
   drop: () => void;
   close: () => void;
+  /** Links from the browser confirmed in the Add dialog this session: the 3rd asks for its tip (#546). */
+  browserLinks: number;
+  browserLinkAdded: () => void;
   openPage: () => void;
   closePage: () => void;
 }
@@ -106,6 +228,14 @@ export const useTipStore = create<TipStore>((set) => ({
   show: (id) => { set({ current: id, pending: null, sessionUsed: true }); },
   drop: () => { set({ pending: null }); },
   close: () => { set({ current: null }); },
+  browserLinks: 0,
+  browserLinkAdded: () => {
+    set((s) => {
+      const browserLinks = s.browserLinks + 1;
+      const ask = browserLinks === 3 && !s.sessionUsed && s.current === null;
+      return ask ? { browserLinks, pending: 'skipAddDialog' } : { browserLinks };
+    });
+  },
   openPage: () => { set({ pageOpen: true }); },
   closePage: () => { set({ pageOpen: false }); },
 }));
@@ -133,9 +263,17 @@ export function useTipActions() {
   );
   const turnOn = useCallback(
     async (id: TipId) => {
+      const tip = tipOf(id);
+      if (tip.kind === 'show') {
+        // Shows where the feature is, and changes nothing: the tip has done its job (#546).
+        if ('spotlight' in tip.show) useUiStore.getState().openSpotlight(tip.show.spotlight);
+        else useUiStore.getState().openGuide(tip.show.guide, tip.show.anchor);
+        await save((t) => withDismissed(t, id));
+        return;
+      }
       try {
         const settings = qc.getQueryData<Settings>(keys.settings) ?? (await api.settings());
-        qc.setQueryData(keys.settings, await api.setSettings(tipOf(id).turnOn(settings)));
+        qc.setQueryData(keys.settings, await api.setSettings(tip.turnOn(settings)));
         toast.success('Turned on. You can change it in Settings.');
         await save((t) => withDismissed(t, id));
       } catch (e) {

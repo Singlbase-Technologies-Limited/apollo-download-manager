@@ -19,7 +19,7 @@ import { cn } from '../lib/cn';
 import { useUiStore } from '../stores/ui';
 import { quitQuestion } from './quitQuestion';
 import { GuideOffer, GuideTour } from '../features/guide/GuideTour';
-import { TipHost, TipsPage } from '../features/tips/TipHost';
+import { TipHost, TipSpotlight, TipsPage } from '../features/tips/TipHost';
 import { useTipStore } from '../features/tips/tips';
 import { useShellSettings } from '../lib/queries';
 import { Sidebar } from './Sidebar';
@@ -134,6 +134,7 @@ export function Shell({ app, appearance }: { app: AppInfo; appearance: Appearanc
       <GuideTour />
       <TipHost />
       <TipsPage />
+      <TipSpotlight />
     </div>
   );
 }

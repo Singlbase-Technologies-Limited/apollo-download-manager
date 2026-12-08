@@ -1,0 +1,14 @@
+[
+  "restartOnNetwork",
+  "closeToTray",
+  "chooseMagnetFiles",
+  "skipAddDialog",
+  "keepAwake",
+  "startAtLogin",
+  "whenFinished",
+  "freshLink",
+  "speedLimit",
+  "checksum",
+  "mirrors",
+  "chooseColumns"
+]

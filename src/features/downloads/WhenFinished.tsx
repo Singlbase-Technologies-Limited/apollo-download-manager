@@ -78,7 +78,7 @@ export function WhenFinished() {
         items={items}
         trigger={
           <Tooltip label={label}>
-            <button type="button" aria-label={label} className="flex items-center gap-1 rounded px-1 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
+            <button type="button" aria-label={label} data-tour="whenFinished" className="flex items-center gap-1 rounded px-1 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
               <Power className={choice === 'nothing' ? 'size-3.5' : 'size-3.5 text-accent'} aria-hidden />
               {choice === 'nothing' ? null : <span>{`Then: ${LABELS[choice]}`}</span>}
             </button>

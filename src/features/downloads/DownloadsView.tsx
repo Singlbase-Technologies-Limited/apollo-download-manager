@@ -255,7 +255,7 @@ export function DownloadsView({ view }: { view: ListView }) {
         <DropdownPrimitive.Root>
           <DropdownPrimitive.Trigger asChild>
             <Tooltip label="Choose columns">
-              <Button variant="ghost" size="icon" aria-label="Choose columns">
+              <Button variant="ghost" size="icon" aria-label="Choose columns" data-tour="columns">
                 <Columns3 />
               </Button>
             </Tooltip>
