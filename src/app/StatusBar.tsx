@@ -52,11 +52,15 @@ export function StatusBar() {
         </span>
       ) : null}
       <div className="flex-1" />
-      <WhenFinished />
-      <span className="flex min-w-24 items-center justify-end gap-1 font-medium tabular-nums text-fg" title="Total download speed">
-        <ArrowDown className="size-3.5 text-accent" aria-hidden />
-        {formatSpeed(speed)}
-      </span>
+      {/* The speed starts right after the power button and keeps a fixed width, so the button stays next to it and
+          doesn't move as the speed changes. */}
+      <div className="flex items-center gap-2">
+        <WhenFinished />
+        <span className="flex min-w-24 items-center gap-1 font-medium tabular-nums text-fg" title="Total download speed">
+          <ArrowDown className="size-3.5 text-accent" aria-hidden />
+          {formatSpeed(speed)}
+        </span>
+      </div>
     </footer>
   );
 }
