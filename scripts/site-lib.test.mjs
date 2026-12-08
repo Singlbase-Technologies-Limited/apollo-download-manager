@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildSite, pickDownloads, renderBlocks, siteFiles, SITE_URL } from './site-lib.mjs';
+import { readdirSync } from 'node:fs';
+import { buildSite, guideAt, pickDownloads, pickGuideTag, renderBlocks, siteFiles, SITE_URL } from './site-lib.mjs';
 
 const release = (over = {}) => ({
   tag_name: 'v0.2.0',
@@ -262,5 +263,68 @@ describe('the website shows the real app (#353)', () => {
   it('says several connections only of HTTP and HTTPS', () => {
     const text = site['index.html'].replace(/<[^>]+>/g, ' ');
     for (const [, sentence] of text.matchAll(/([^.]*several connections[^.]*\.)/gi)) expect(sentence).toMatch(/HTTP and HTTPS/);
+  });
+});
+
+describe('the online user guide follows the newest release (#549)', () => {
+  const working = Object.fromEntries(
+    readdirSync(new URL('../docs/user/', import.meta.url))
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => [f, readFileSync(new URL(`../docs/user/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')]),
+  );
+
+  it('takes the guide from the release the Download page offers: the newest published one, a pre-release too', () => {
+    expect(pickGuideTag([release({ tag_name: 'v0.1.0', published_at: '2026-10-31T10:00:00Z' }), release({ tag_name: 'v0.3.0', prerelease: true })])).toBe('v0.3.0');
+    expect(pickGuideTag([release({ tag_name: 'v0.4.0', draft: true, published_at: '2026-12-20T10:00:00Z' }), release({ tag_name: 'v0.3.0-rc.1' })])).toBe('v0.3.0-rc.1');
+    expect(pickGuideTag([])).toBeNull();
+    expect(pickGuideTag(null)).toBeNull();
+  });
+
+  it('keeps the guide of main while the newest release is older than 0.3.0, whose guide this site can’t build', () => {
+    // 0.2.0's guide predates the guide's groups (#488) and the split of its pages (#425).
+    expect(pickGuideTag([release()])).toBeNull();
+    expect(pickGuideTag([release({ tag_name: 'v0.2.0-rc.3', prerelease: true })])).toBeNull();
+  });
+
+  it('builds the guide’s pages, search and sitemap from the release’s files, and everything else from main', () => {
+    const released = { ...working, 'resume.md': working['resume.md'].replace(/\n\n/, '\n\nThe text of the released guide.\n\n') };
+    const site = buildSite({ releases: [release()], guide: { tag: 'v0.3.0', files: released } });
+    expect(site['guide/resume/index.html']).toContain('The text of the released guide.');
+    expect(site['guide/search-index.json']).toContain('The text of the released guide.');
+    expect(buildSite({ releases: [release()] })['guide/resume/index.html']).not.toContain('The text of the released guide.');
+  });
+
+  it('leaves out a page the release doesn’t have, from the guide and the sitemap', () => {
+    // An older release without the Installing page, and so without links to it.
+    const older = Object.fromEntries(
+      Object.entries(working)
+        .filter(([f]) => f !== 'installing.md')
+        .map(([f, text]) => [f, f === 'README.md' ? text.split('\n').filter((l) => !l.includes('(installing.md')).join('\n') : text.replace(/\[([^\]]+)\]\(installing\.md[^)]*\)/g, '$1')]),
+    );
+    const site = buildSite({ releases: [release()], guide: { tag: 'v0.3.0', files: older } });
+    expect(site['guide/installing/index.html']).toBeUndefined();
+    expect(site['sitemap.xml']).not.toContain('/guide/installing/');
+    expect(site['guide/resume/index.html']).toBeDefined();
+  });
+
+  it('skips, and names, a screen whose section the release’s guide doesn’t have yet; from the working tree it stays an error', () => {
+    const older = { ...working, 'add-a-download.md': working['add-a-download.md'].replace(/^## Opening the Add dialog$/m, '## Adding') };
+    const notices = [];
+    const site = buildSite({ releases: [release()], guide: { tag: 'v0.3.0', files: older }, notices });
+    expect(site['guide/add-a-download/index.html']).not.toContain('screens/add.webp');
+    expect(notices).toEqual(['site/content/screens.json: guide add-a-download has no heading opening-the-add-dialog in v0.3.0; its screen is left out']);
+    expect(() => buildSite({ releases: [release()], guide: { files: older } })).toThrow('guide add-a-download has no heading opening-the-add-dialog');
+  });
+
+  it('reads the guide at a tag with git, argument lists only, and says when the tag can’t be read', () => {
+    const calls = [];
+    const git = (args) => {
+      calls.push(args);
+      if (args[0] === 'ls-tree') return 'docs/user/README.md\ndocs/user/resume.md\ndocs/user/notes.txt\n';
+      return `text of ${args[1]}`;
+    };
+    expect(guideAt('v0.3.0', git)).toEqual({ 'README.md': 'text of v0.3.0:docs/user/README.md', 'resume.md': 'text of v0.3.0:docs/user/resume.md' });
+    expect(calls[0]).toEqual(['ls-tree', '--name-only', 'v0.3.0', 'docs/user/']);
+    expect(guideAt('v9.9.9', () => { throw new Error('fatal: not a valid object name'); })).toBeNull();
   });
 });
