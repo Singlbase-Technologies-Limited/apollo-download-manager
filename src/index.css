@@ -40,10 +40,14 @@
   /* The checkbox's tick and dash (#348), in --accent-fg, so they keep their contrast on --accent. */
   --check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --check-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8h7' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  /* What the guided tour dims the window with, around the control it shows. */
+  --tour-dim: rgb(11 18 32 / 0.55);
   color-scheme: light;
 }
 
 .dark {
+  /* Black, not the light theme's navy, which barely shows on the dark surfaces. */
+  --tour-dim: rgb(0 0 0 / 0.7);
   --bg: #0d1117;
   --surface: #131922;
   --surface-2: #171e29;

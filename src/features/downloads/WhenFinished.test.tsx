@@ -38,6 +38,20 @@ async function choose(user: ReturnType<typeof userEvent.setup>, item: string) {
 }
 
 describe('when the downloads finish (#467)', () => {
+  it('says what the power button does in a tooltip, with the current choice', async () => {
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    installFakeBackend({ snapshot: snapshot([running]) });
+    render(<App client={createQueryClient()} />);
+    const button = await screen.findByRole('button', { name: /^When downloads finish/ });
+    act(() => { button.focus(); });
+    expect((await screen.findByRole('tooltip')).textContent).toContain('When downloads finish: Do nothing');
+    await choose(user, 'Shut down');
+    await user.keyboard('{Escape}');
+    act(() => { screen.getByRole('button', { name: /^When downloads finish/ }).blur(); });
+    act(() => { screen.getByRole('button', { name: /^When downloads finish/ }).focus(); });
+    expect((await screen.findByRole('tooltip')).textContent).toContain('When downloads finish: Shut down');
+  });
+
   it('counts down for a minute once the running downloads finish, then puts the computer to sleep, once', async () => {
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
     const state = installFakeBackend({ snapshot: snapshot([running]) });

@@ -114,11 +114,13 @@ export function GuideTour() {
       {box ? (
         <div
           aria-hidden
-          className="pointer-events-none fixed rounded-lg ring-2 ring-accent transition-all motion-reduce:transition-none"
-          style={{ left: box.left - 4, top: box.top - 4, width: box.width + 8, height: box.height + 8, boxShadow: '0 0 0 9999px rgb(11 18 32 / 0.55)' }}
+          className="pointer-events-none fixed rounded-lg transition-all motion-reduce:transition-none"
+          // The accent ring and the dim layer are one box-shadow: a `ring-*` class is a box-shadow too, and the dim
+          // layer's replaced it, so the lit control had no outline.
+          style={{ left: box.left - 4, top: box.top - 4, width: box.width + 8, height: box.height + 8, boxShadow: '0 0 0 2px var(--accent), 0 0 0 9999px var(--tour-dim)' }}
         />
       ) : (
-        <div aria-hidden className="fixed inset-0 bg-[rgb(11_18_32/0.55)]" />
+        <div aria-hidden className="fixed inset-0 bg-[var(--tour-dim)]" />
       )}
       <div
         ref={bubbleRef}

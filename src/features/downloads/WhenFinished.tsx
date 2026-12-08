@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { DropdownMenu, type MenuSpec } from '../../components/Menu';
+import { Tooltip } from '../../components/Tooltip';
 import type { DownloadRecord, DownloadStatus, FinishAction } from '../../contract';
 import { api } from '../../lib/api';
 import { toApiError } from '../../lib/errors';
@@ -76,10 +77,12 @@ export function WhenFinished() {
         align="start"
         items={items}
         trigger={
-          <button type="button" aria-label={label} className="flex items-center gap-1 rounded px-1 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
-            <Power className={choice === 'nothing' ? 'size-3.5' : 'size-3.5 text-accent'} aria-hidden />
-            {choice === 'nothing' ? null : <span>{`Then: ${LABELS[choice]}`}</span>}
-          </button>
+          <Tooltip label={label}>
+            <button type="button" aria-label={label} className="flex items-center gap-1 rounded px-1 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent">
+              <Power className={choice === 'nothing' ? 'size-3.5' : 'size-3.5 text-accent'} aria-hidden />
+              {choice === 'nothing' ? null : <span>{`Then: ${LABELS[choice]}`}</span>}
+            </button>
+          </Tooltip>
         }
       />
       {counting ? (

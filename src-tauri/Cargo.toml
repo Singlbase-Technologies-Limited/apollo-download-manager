@@ -40,3 +40,6 @@ velocity-torrent = { path = "../crates/velocity-torrent", default-features = fal
 # Snap layouts on the title bar (#359).
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader"] }
+# Windows notifications without event handlers, which keep handles for good (#541, PO-approved
+# 2026-12-08). Already shipped under tauri-plugin-notification; pinned to the same version.
+tauri-winrt-notification = "=0.8.1"

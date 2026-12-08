@@ -4,10 +4,12 @@
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
+#[cfg(not(windows))]
 use tauri_plugin_notification::NotificationExt;
 use velocity_core::app_settings::{
     AppearanceSettings, GeneralSettings, NotificationSettings, ShellSettings,
@@ -15,7 +17,7 @@ use velocity_core::app_settings::{
 use velocity_core::destination::check_folder;
 use velocity_core::domain::{DownloadsSnapshot, ErrorCode};
 use velocity_core::manager::now_ms;
-use velocity_core::notices::{active_downloads, notices};
+use velocity_core::notices::{active_downloads, notices, NoticeBatch};
 use velocity_core::power::{wants_awake, FinishAction, Power, SystemPower};
 use velocity_core::settings::Settings;
 use velocity_core::torrent_engine::NetworkStatus;
@@ -26,6 +28,11 @@ use crate::tray;
 /// The event the window is sent when quitting would stop active downloads: it asks the user,
 /// then calls `quit_app`.
 pub const QUIT_REQUESTED_EVENT: &str = "quit-requested";
+
+/// How long notifications wait for others to join them (#541): downloads finishing within it share
+/// one desktop notification. Windows keeps a few handles for every notification shown, and never
+/// gives them back.
+const NOTICE_WINDOW: Duration = Duration::from_secs(3);
 
 /// What `quit-requested` carries.
 #[derive(Debug, Clone, Serialize)]
@@ -49,6 +56,8 @@ pub struct ShellState {
     power: Mutex<SystemPower>,
     /// The keep-awake request failed: logged once, not at every snapshot.
     power_failed: AtomicBool,
+    /// Notifications waiting to be shown together (#541).
+    notice_batch: Mutex<NoticeBatch>,
 }
 
 impl ShellState {
@@ -67,9 +76,9 @@ impl ShellState {
         self.tray.load(Ordering::Relaxed)
     }
 
-    /// Takes in a new snapshot of the downloads: the active count, the tray's tooltip, and a
-    /// notification for each change since `before` (none for the first one, which is what was
-    /// already there).
+    /// Takes in a new snapshot of the downloads: the active count, the tray's tooltip, and the
+    /// notifications for the changes since `before`, shown together a few seconds after the first
+    /// (none for the first snapshot, which is what was already there).
     pub fn observe(
         &self,
         app: &AppHandle,
@@ -83,15 +92,71 @@ impl ShellState {
             tray::show_activity(app, after);
         }
         let Some(before) = before else { return };
-        for notice in notices(before, after, &self.notifications()) {
-            // A desktop without a notification service still runs every download.
-            let _ = app
-                .notification()
-                .builder()
-                .title(notice.title)
-                .body(notice.body)
-                .show();
+        let new = notices(before, after, &self.notifications());
+        let starts_batch = self
+            .notice_batch
+            .lock()
+            .map(|mut batch| batch.push(new))
+            .unwrap_or(false);
+        if starts_batch {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(NOTICE_WINDOW);
+                app.state::<ShellState>().show_notices(&app);
+            });
         }
+    }
+
+    /// Shows the waiting notifications, grouped, and starts a new batch.
+    fn show_notices(&self, app: &AppHandle) {
+        let Ok(waiting) = self.notice_batch.lock().map(|mut batch| batch.take()) else {
+            return;
+        };
+        for notice in waiting {
+            show_notice(app, &notice.title, &notice.body);
+        }
+    }
+}
+
+/// Shows one desktop notification. A desktop without a notification service still runs every
+/// download, so a failure is only logged.
+#[cfg(not(windows))]
+fn show_notice(app: &AppHandle, title: &str, body: &str) {
+    if let Err(e) = app.notification().builder().title(title).body(body).show() {
+        tracing::debug!("a notification wasn't shown: {e}");
+    }
+}
+
+/// Shows one Windows notification as tauri-plugin-notification 2.7.0 does (through notify-rust
+/// 4.18.2: silent, short, the body on the second line, the app's identifier once installed), but
+/// without the Activated and Dismissed handlers notify-rust always adds: each of those keeps about
+/// 3 handles in the app for good, and the app never listens to them (#541).
+#[cfg(windows)]
+fn show_notice(app: &AppHandle, title: &str, body: &str) {
+    use tauri_winrt_notification::{Duration, Toast};
+    let toast = Toast::new(&windows_app_id(app))
+        .title(title)
+        .text1("")
+        .text2(body)
+        .sound(None)
+        .duration(Duration::Short);
+    if let Err(e) = toast.show() {
+        tracing::debug!("a notification wasn't shown: {e:?}");
+    }
+}
+
+/// The plugin's choice: the app's identifier once installed, PowerShell's in a build run from
+/// `target`, where the identifier isn't registered with Windows.
+#[cfg(windows)]
+fn windows_app_id(app: &AppHandle) -> String {
+    let from_target = tauri::utils::platform::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.to_path_buf()))
+        .is_some_and(|dir| dir.ends_with("target/debug") || dir.ends_with("target/release"));
+    if from_target {
+        tauri_winrt_notification::Toast::POWERSHELL_APP_ID.to_owned()
+    } else {
+        app.config().identifier.clone()
     }
 }
 

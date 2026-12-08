@@ -111,6 +111,8 @@ For networks, such as a company's or a school's, that require one. Only this pro
 | A download starts | Off |
 | An engine stops and won't start again | On |
 
+Notifications wait 3 seconds for others of the same kind, and then show as one: when 40 downloads finish at about the same time, one notification says "40 downloads complete" and names the first three.
+
 ## Appearance
 
 The theme (follow the system, light or dark), the list's density (compact or comfortable), and the **time format**: 24-hour (14:30), the default, or 12-hour (2:30 PM). The time format applies to every time the app shows, the schedule and start times included. The panel widths and the list's columns are kept as you leave them.
