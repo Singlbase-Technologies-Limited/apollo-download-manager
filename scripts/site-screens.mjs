@@ -63,7 +63,10 @@ function exampleDownloads() {
   ];
   return rows.map((row, i) => {
     const createdAtMs = now - (i + 1) * 420_000;
-    return { ...base, id: `d-${String(i + 1)}`, createdAtMs, startedAtMs: row.status === 'queued' ? null : createdAtMs + 2000, ...row };
+    // Time left, as the app works it out natively (#330): only while a download runs at a known speed and size.
+    const { completedBytes, totalBytes, downloadSpeedBps } = row.progress;
+    const secondsLeft = row.status === 'downloading' && totalBytes !== null && downloadSpeedBps > 0 ? Math.ceil((totalBytes - completedBytes) / downloadSpeedBps) : null;
+    return { ...base, id: `d-${String(i + 1)}`, createdAtMs, startedAtMs: row.status === 'queued' ? null : createdAtMs + 2000, secondsLeft, ...row };
   });
 }
 
@@ -160,7 +163,8 @@ const shellSettings = (theme, onboardingCompleted) => ({
   onboardingCompleted,
   guide: 'finished',
   guideWelcome: true,
-  tips: { enabled: true, shown: [], dismissed: [] },
+  // Every tip dismissed, so none covers the screenshots (#546).
+  tips: { enabled: true, shown: [], dismissed: fixture('tip-ids.json') },
   defaultDirectory: FOLDER,
 });
 
@@ -186,7 +190,9 @@ const browser = await chromium.launch({ channel: 'msedge', headless: true });
 async function open(theme, { onboarded = true, over = {} } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 780 }, deviceScaleFactor: 2, colorScheme: theme, reducedMotion: 'reduce' });
   const page = await context.newPage();
-  await page.addInitScript(installBackend, { ...answers, ...over, shell: shellSettings(theme, onboarded) });
+  // The list's times are taken as the page opens, so a retry's countdown is the same in every screenshot.
+  const fresh = { ...answers.snapshot, downloads: exampleDownloads() };
+  await page.addInitScript(installBackend, { ...answers, snapshot: fresh, ...over, shell: shellSettings(theme, onboarded) });
   await page.goto(APP);
   if (onboarded) await page.getByText(FIRST_ROW).first().waitFor({ timeout: 10_000 });
   return page;
@@ -269,7 +275,7 @@ try {
 
   await page.getByRole('button', { name: 'Help', exact: true }).click();
   await page.getByRole('menuitem', { name: 'User guide' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Downloads', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'The download list', exact: true }).click();
   await shot(page, 'guide');
 
   const scheduled = await open('light', {

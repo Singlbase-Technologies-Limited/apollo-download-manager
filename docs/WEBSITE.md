@@ -102,13 +102,7 @@ pnpm site -- --releases releases.json      # with the download page made from a 
 
 `site-out/` is git-ignored. `releases.json` is the answer of `gh api repos/Singlbase-Technologies-Limited/apollo-download-manager/releases`. The download page shows the newest published release: its Windows installer, `.deb` and `.rpm` with their sizes, its `SHA256SUMS`, and a "test release" label for a pre-release; Without releases it links to GitHub's releases page.
 
-**Where the user guide comes from** (#549, PO decision 2026-12-08: "Guide follows releases"): with `--releases`, the guide's pages, its search and its sitemap entries are built from [`docs/user/`](user/README.md) at the newest published release's tag, the release the download page offers, so the guide describes the version people can download. Everything else, the site's look included, comes from the working tree. The build prints which guide it used:
-
-- a release from 0.3.0 on: that release's guide. A 0.2.0 guide predates the guide's groups (#488) and the split of its pages (#425), so this site can't build it; while the newest release is older than 0.3.0, the guide is [`docs/user/`](user/README.md) as it is now;
-- a tag that can't be read here, such as in a clone without its tags: [`docs/user/`](user/README.md) as it is now, said in the output; with `--guide-from-release`, which the workflow passes, the build fails instead;
-- a screen in [`site/content/screens.json`](../site/content/screens.json) whose guide section the release doesn't have yet is left out and named in the output. From [`docs/user/`](user/README.md) such a screen stays an error.
-
-Since each pull request builds the site with the published releases, a change that keeps the newest release's guide from building fails in that PR. The site's code must keep reading the guide of the newest release.
+**Where the user guide comes from** (#549, PO decision 2026-12-08: "Guide follows releases"): with `--releases`, the guide's pages, search and sitemap entries come from [`docs/user/`](user/README.md) at the newest published release's tag, from 0.3.0 on (0.2.0's guide predates #425 and #488); everything else comes from the working tree. Without such a release, or when the tag can't be read, the guide is [`docs/user/`](user/README.md) as it is now, and the build says so; with `--guide-from-release`, as the workflow runs it, an unreadable tag fails the build. A screen whose guide section the release lacks is left out and named. Each PR builds with the published releases, so a change that breaks the newest release's guide fails in its PR.
 
 [`scripts/site-lib.test.mjs`](../scripts/site-lib.test.mjs) checks the escaping, each page's head, the download choice and every link and heading anchor between the pages, in `pnpm test:focused -- scripts`.
 
