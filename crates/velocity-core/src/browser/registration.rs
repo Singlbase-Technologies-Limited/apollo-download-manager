@@ -570,8 +570,9 @@ mod tests {
             std::fs::create_dir_all(&dir).unwrap();
             let host = dir.join("velocity-native-host-v2");
             std::fs::write(&host, b"host").unwrap();
-            // A key of the test's own, never the browsers' real ones.
-            let registry_root = format!(r"Software\VelocityV2Tests\{name}-{}", std::process::id());
+            // A key of the test's own, never the browsers' real ones, directly under Software: a
+            // parent shared by the tests was deleted by one while another wrote inside it (#556).
+            let registry_root = format!(r"Software\VelocityV2Tests-{name}-{}", std::process::id());
             let locations = Locations::new(
                 dir.join("home"),
                 dir.join("config"),
@@ -621,10 +622,22 @@ mod tests {
             #[cfg(windows)]
             {
                 registry::delete_tree(&self.registry_root);
-                // Removed once no other test's key is left in it.
-                let _ = registry::delete(r"Software\VelocityV2Tests");
             }
         }
+    }
+
+    #[test]
+    fn each_test_has_a_registry_key_with_no_parent_shared_with_another() {
+        // Tests run in parallel: a parent key they all shared was deleted by one test's cleanup
+        // while another wrote its key inside it, which failed with Io (#556, as #538).
+        let (a, b) = (Fixture::new("parent-a"), Fixture::new("parent-b"));
+        assert_ne!(a.registry_root, b.registry_root);
+        assert_eq!(
+            a.registry_root.rsplit_once('\\').map(|(parent, _)| parent),
+            Some("Software"),
+            "{}",
+            a.registry_root
+        );
     }
 
     #[test]
