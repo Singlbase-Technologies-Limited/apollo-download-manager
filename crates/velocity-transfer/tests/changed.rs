@@ -687,6 +687,91 @@ fn a_link_that_stops_working_after_the_first_answer_has_expired() {
 }
 
 #[test]
+fn a_link_refused_after_a_checkpoint_keeps_the_part_file_for_a_new_link() {
+    // #565 (PO decision): an expired link answers 401, 403, 404 or 410. The bytes a checkpoint
+    // recorded stay on disk, so a fresh link continues from them instead of from zero.
+    for status in [401, 403, 404, 410] {
+        let s = serve(
+            FileHeaders::default(),
+            Vec::new(),
+            RangeMode::Status(status),
+        );
+        let dir = Dir::new(&format!("refused-{status}"));
+        let dest = dir.file("out.bin");
+        std::fs::write(part_of(&dest), &version(1)[..100_000]).unwrap();
+        let checkpoint = Checkpoint {
+            format: CHECKPOINT_FORMAT,
+            source: s.url("f.bin"),
+            total: LEN as u64,
+            etag: None,
+            last_modified: None,
+            content_encoding: None,
+            durable: vec![(0, 100_000)],
+        };
+        let result = download_resumable(
+            &curl_loop(),
+            &s.url("f.bin"),
+            &dest,
+            OPTIONS,
+            Some(&Resume::Checkpoint {
+                checkpoint: checkpoint.clone(),
+            }),
+            &Expected::default(),
+            &Control::default(),
+        );
+        assert!(
+            matches!(result, Err(DownloadError::Transfer(_))),
+            "{status} fails the download: {result:?}"
+        );
+        assert!(
+            std::fs::read(part_of(&dest)).is_ok_and(|b| b == version(1)[..100_000]),
+            "{status}: the part file is kept"
+        );
+
+        let fresh = TestServer::start(vec![("f.bin".into(), version(1))], ServerOptions::default());
+        let (control, started_over) = recording_start_overs();
+        let report = download_resumable(
+            &curl_loop(),
+            &fresh.url("f.bin"),
+            &dest,
+            OPTIONS,
+            Some(&Resume::NewLink {
+                checkpoint: Checkpoint {
+                    source: fresh.url("f.bin"),
+                    ..checkpoint
+                },
+            }),
+            &Expected::default(),
+            &control,
+        )
+        .expect("the new link continues");
+        assert_eq!(report.resumed_bytes, 100_000, "{status}");
+        assert!(std::fs::read(&dest).unwrap() == version(1), "{status}");
+        assert!(started_over.lock().unwrap().is_empty(), "{status}");
+        assert_eq!(
+            asked(&fresh.counters())[0].0,
+            Some("bytes=100000-299999"),
+            "{status}: only the missing bytes are asked for"
+        );
+    }
+}
+
+#[test]
+fn a_link_refused_at_the_first_answer_leaves_no_part_file() {
+    // #565: with no checkpoint there is nothing to continue from, so nothing is left behind.
+    let s = serve(FileHeaders::default(), Vec::new(), RangeMode::Status(403));
+    let dir = Dir::new("refused-first");
+    let dest = dir.file("out.bin");
+    let result = download(&curl_loop(), &s.url("f.bin"), &dest, OPTIONS);
+    assert!(
+        matches!(result, Err(DownloadError::Transfer(_))),
+        "{result:?}"
+    );
+    assert!(!part_of(&dest).exists());
+    assert!(!dest.exists());
+}
+
+#[test]
 fn a_retried_first_answer_of_another_file_starts_over() {
     // The first answer is cut off without giving ranges, so it is asked for again and only the
     // missing bytes are written: if the file changed in between, those must not be its bytes.
