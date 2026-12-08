@@ -10617,6 +10617,15 @@
      ]
     },
     {
+     "type": "paragraph",
+     "content": [
+      {
+       "type": "text",
+       "text": "Notifications wait 3 seconds for others of the same kind, and then show as one: when 40 downloads finish at about the same time, one notification says \"40 downloads complete\" and names the first three."
+      }
+     ]
+    },
+    {
      "type": "heading",
      "level": 2,
      "id": "appearance",
@@ -11076,7 +11085,7 @@
     {
      "anchor": "notifications",
      "heading": "Notifications",
-     "text": "Notify when Default A download completes (also when a torrent starts seeding, or waits for its files to be chosen) On A download fails On A download starts Off An engine stops and won't start again On"
+     "text": "Notify when Default A download completes (also when a torrent starts seeding, or waits for its files to be chosen) On A download fails On A download starts Off An engine stops and won't start again On Notifications wait 3 seconds for others of the same kind, and then show as one: when 40 downloads finish at about the same time, one notification says \"40 downloads complete\" and names the first three."
     },
     {
      "anchor": "appearance",

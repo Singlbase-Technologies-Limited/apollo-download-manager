@@ -4,6 +4,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -15,7 +16,7 @@ use velocity_core::app_settings::{
 use velocity_core::destination::check_folder;
 use velocity_core::domain::{DownloadsSnapshot, ErrorCode};
 use velocity_core::manager::now_ms;
-use velocity_core::notices::{active_downloads, notices};
+use velocity_core::notices::{active_downloads, notices, NoticeBatch};
 use velocity_core::power::{wants_awake, FinishAction, Power, SystemPower};
 use velocity_core::settings::Settings;
 use velocity_core::torrent_engine::NetworkStatus;
@@ -26,6 +27,11 @@ use crate::tray;
 /// The event the window is sent when quitting would stop active downloads: it asks the user,
 /// then calls `quit_app`.
 pub const QUIT_REQUESTED_EVENT: &str = "quit-requested";
+
+/// How long notifications wait for others to join them (#541): downloads finishing within it share
+/// one desktop notification. Windows keeps a few handles for every notification shown, and never
+/// gives them back.
+const NOTICE_WINDOW: Duration = Duration::from_secs(3);
 
 /// What `quit-requested` carries.
 #[derive(Debug, Clone, Serialize)]
@@ -49,6 +55,8 @@ pub struct ShellState {
     power: Mutex<SystemPower>,
     /// The keep-awake request failed: logged once, not at every snapshot.
     power_failed: AtomicBool,
+    /// Notifications waiting to be shown together (#541).
+    notice_batch: Mutex<NoticeBatch>,
 }
 
 impl ShellState {
@@ -67,9 +75,9 @@ impl ShellState {
         self.tray.load(Ordering::Relaxed)
     }
 
-    /// Takes in a new snapshot of the downloads: the active count, the tray's tooltip, and a
-    /// notification for each change since `before` (none for the first one, which is what was
-    /// already there).
+    /// Takes in a new snapshot of the downloads: the active count, the tray's tooltip, and the
+    /// notifications for the changes since `before`, shown together a few seconds after the first
+    /// (none for the first snapshot, which is what was already there).
     pub fn observe(
         &self,
         app: &AppHandle,
@@ -83,7 +91,27 @@ impl ShellState {
             tray::show_activity(app, after);
         }
         let Some(before) = before else { return };
-        for notice in notices(before, after, &self.notifications()) {
+        let new = notices(before, after, &self.notifications());
+        let starts_batch = self
+            .notice_batch
+            .lock()
+            .map(|mut batch| batch.push(new))
+            .unwrap_or(false);
+        if starts_batch {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(NOTICE_WINDOW);
+                app.state::<ShellState>().show_notices(&app);
+            });
+        }
+    }
+
+    /// Shows the waiting notifications, grouped, and starts a new batch.
+    fn show_notices(&self, app: &AppHandle) {
+        let Ok(waiting) = self.notice_batch.lock().map(|mut batch| batch.take()) else {
+            return;
+        };
+        for notice in waiting {
             // A desktop without a notification service still runs every download.
             let _ = app
                 .notification()
