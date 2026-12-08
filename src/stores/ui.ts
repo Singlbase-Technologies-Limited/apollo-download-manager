@@ -9,6 +9,9 @@ export type View = ListView | 'categories' | 'history';
 export type SettingsSection = 'general' | 'downloads' | 'performance' | 'bittorrent' | 'browser' | 'proxy' | 'notifications' | 'appearance' | 'storage' | 'advanced' | 'about';
 
 /** What the Add dialog opens with (#60): pasted or dropped input, or what the browser sent (#64, #65). */
+/** The controls a "Show me" tip can light, by their `data-tour` mark (#546). */
+export type SpotlightId = 'whenFinished' | 'columns';
+
 export interface AddPrefill {
   links?: string;
   fileName?: string;
@@ -78,6 +81,10 @@ interface UiState {
   closeChooseFiles: () => void;
   /** The step of the guide after Get started on screen (#463), from 0; `null` when it isn't running. */
   tourStep: number | null;
+  /** A control a "Show me" tip lit on the window (#546), with the tour's spotlight; `null` when none is. */
+  spotlight: SpotlightId | null;
+  openSpotlight: (id: SpotlightId) => void;
+  closeSpotlight: () => void;
   startTour: () => void;
   setTourStep: (step: number) => void;
   endTour: () => void;
@@ -121,6 +128,9 @@ export const useUiStore = create<UiState>((set) => ({
   closeGuide: () => { set({ guide: null }); },
   closeChooseFiles: () => { set({ chooseFilesId: null }); },
   tourStep: null,
+  spotlight: null,
+  openSpotlight: (spotlight) => { set({ spotlight }); },
+  closeSpotlight: () => { set({ spotlight: null }); },
   startTour: () => { set({ tourStep: 0 }); },
   setTourStep: (tourStep) => { set({ tourStep }); },
   endTour: () => { set({ tourStep: null }); },

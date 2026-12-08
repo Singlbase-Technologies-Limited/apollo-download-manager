@@ -1553,6 +1553,12 @@ mod tests {
         }
 
         #[test]
+        fn contract_tip_ids() {
+            use crate::app_settings::TipId;
+            check("tip-ids.json", serde_json::to_value(TipId::ALL).unwrap());
+        }
+
+        #[test]
         fn contract_download_login() {
             use crate::manager::SensitiveOptions;
             use crate::transfer::{Credentials, Header, SshKey};

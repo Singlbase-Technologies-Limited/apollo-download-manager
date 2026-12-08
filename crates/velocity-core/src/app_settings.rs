@@ -294,9 +294,45 @@ pub enum TipId {
     CloseToTray,
     /// After a magnet link was added: choose its files before it downloads.
     ChooseMagnetFiles,
+    /// After the 3rd link from the browser confirmed in the Add dialog: links can start without it (#546).
+    SkipAddDialog,
+    /// While a download has more than 30 minutes left: keep the computer awake (#546).
+    KeepAwake,
+    /// When the app opens with downloads queued from before: start it with the computer (#546).
+    StartAtLogin,
+    /// While 3 or more downloads run: the "When downloads finish" button, shown on the window (#546).
+    WhenFinished,
+    /// After a download's link stopped working: continue it from a fresh link, shown in the guide (#546).
+    FreshLink,
+    /// While 2 downloads run: a speed limit for one download, shown in the guide (#546).
+    SpeedLimit,
+    /// After a disk image or installer finished without a checksum: checking one, shown in the guide (#546).
+    Checksum,
+    /// After a download over 1 GiB was added from one link: mirrors, shown in the guide (#546).
+    Mirrors,
+    /// In a wide window with columns hidden: choosing the list's columns, shown on the window (#546).
+    ChooseColumns,
     /// A tip this version doesn't know, saved by a later one; dropped when read.
     #[serde(other)]
     Unknown,
+}
+
+impl TipId {
+    /// Every tip this version knows, in the order they are kept; the contract fixture `tip-ids.json` lists them.
+    pub const ALL: [Self; 12] = [
+        Self::RestartOnNetwork,
+        Self::CloseToTray,
+        Self::ChooseMagnetFiles,
+        Self::SkipAddDialog,
+        Self::KeepAwake,
+        Self::StartAtLogin,
+        Self::WhenFinished,
+        Self::FreshLink,
+        Self::SpeedLimit,
+        Self::Checksum,
+        Self::Mirrors,
+        Self::ChooseColumns,
+    ];
 }
 
 /// The tips (#460): whether they show at all, and which ones were shown or dismissed. Not part of the
@@ -446,6 +482,25 @@ mod tests {
                 dismissed: vec![TipId::ChooseMagnetFiles],
             }
         );
+    }
+
+    // #546: the tips added after 0.2.0 are saved by their names, and the tips 0.3.0 saved before them still load.
+    #[test]
+    fn the_tips_of_546_are_saved_by_name() {
+        let saved: TipsSettings = serde_json::from_str(
+            r#"{"enabled":true,"shown":["keepAwake","whenFinished","closeToTray"],"dismissed":["chooseColumns"]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            saved.checked(),
+            TipsSettings {
+                enabled: true,
+                shown: vec![TipId::CloseToTray, TipId::KeepAwake, TipId::WhenFinished],
+                dismissed: vec![TipId::ChooseColumns],
+            }
+        );
+        assert_eq!(TipId::ALL.len(), 12);
+        assert!(!TipId::ALL.contains(&TipId::Unknown));
     }
 
     // #463: settings saved before the guide existed still load, as someone who set up before it.

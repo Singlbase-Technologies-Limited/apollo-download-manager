@@ -250,6 +250,8 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
       const results: AddResult[] = await api.addDownloads(req);
       // A magnet link added: choosing its files first may help (#460).
       if (req.links.some((l) => linkKind(l) === 'magnet') && results.some((r) => r.outcome.kind === 'added')) useTipStore.getState().request('chooseMagnetFiles');
+      // A link from the browser confirmed here: the 3rd of a session asks for the tip to skip this dialog (#546).
+      else if (req.fromBrowser && results.some((r) => r.outcome.kind === 'added')) useTipStore.getState().browserLinkAdded();
       if (remember && hasLogin(req)) await rememberLogins(results);
       if (rememberTrackers && torrentMode) await rememberTrackersOf(results);
       const next = sortOutcome(results, req, addedBefore);

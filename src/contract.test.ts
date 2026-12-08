@@ -32,6 +32,7 @@ import {
   QuitRequestSchema,
   ShellSettingsSchema,
   ThemeSchema,
+  TipIdSchema,
   VerificationSchema,
   DiagnosticReportSchema,
   HistoryPageSchema,
@@ -168,6 +169,10 @@ describe('contract fixtures generated from Rust', () => {
   it('themes and densities: exactly the values the schemas know, in order (#29)', () => {
     expect(fixture('themes.json')).toEqual(ThemeSchema.options);
     expect(fixture('densities.json')).toEqual(DensitySchema.options);
+  });
+
+  it('tips: exactly the ids the native side keeps, in order (#546)', () => {
+    expect(fixture('tip-ids.json')).toEqual(TipIdSchema.options);
   });
 
   it('mirrors: the candidates and a download’s mirrors (#324)', () => {

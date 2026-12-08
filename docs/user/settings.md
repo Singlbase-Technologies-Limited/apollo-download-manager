@@ -26,13 +26,29 @@ The limits of every setting are in the [developer documents](../SETTINGS.md).
 
 **When downloads finish,** the power button in the status bar (at the bottom right) can put the computer to sleep, shut it down, or close Apollo Download Manager once the running downloads have all finished. Before it does, a window counts down 60 seconds, with **Cancel**; then the choice goes back to **Do nothing**. Paused, failed and seeding downloads don't count as running. A shut-down is never forced: a program with unsaved work can still stop it.
 
-**Tips** appear in a card at the bottom right, never on start-up and at most one a session, once the short guide after the first start was gone through or skipped. Each tip has a button that turns its feature on, and **Dismiss**: a dismissed tip never shows again. A tip shows only while its feature is off:
+**Tips** appear in a card at the bottom right, at most one a session, once the short guide after the first start was gone through or skipped, and never while a window or question is open. Each tip has **Dismiss**: a dismissed tip never shows again. There are two kinds:
 
-- **When the connection drops:** a download failed because the network went away. The tip offers to restart downloads by themselves when the network is back.
-- **Downloading with the window closed:** you cancelled quitting while downloads were running. The tip offers to close to the tray instead. It shows only where there is a tray.
-- **Choosing a torrent's files:** you added a magnet link. The tip offers to show a magnet link's files before it downloads them.
+- **A tip that turns its feature on,** with a button that does it. It shows only while that feature is off.
+- **A "Show me" tip,** for a feature with no switch: its button lights the control on the window, or opens this guide where the feature is described. It changes nothing by itself, and doesn't show again afterwards.
 
-**Help** (the **?** in the title bar), then **Tips**, lists every tip, whether it was shown or dismissed, and its button, with the **Show tips** switch.
+What makes each tip appear is counted on this computer only, and never sent anywhere.
+
+| Tip | Shows when | Its button |
+|---|---|---|
+| When the connection drops | A download failed because the network went away | Restarts downloads by themselves when the network is back |
+| Downloading with the window closed | You cancelled quitting while downloads were running; only where there is a tray | Closes to the tray instead |
+| Choosing a torrent's files | You added a magnet link | Shows a magnet link's files before it downloads them |
+| Links from the browser, at once | You confirmed the 3rd link from the browser in the Add dialog in one session | Turns off **Ask before adding** (Settings, Browser) |
+| Long downloads and sleep | A download has more than 30 minutes left | Keeps the computer awake while downloading |
+| Carrying on after a restart | Apollo Download Manager opened with downloads still queued from before | Starts it when you sign in |
+| When downloads finish | 3 or more downloads run at once | Lights the power button in the status bar |
+| A link that stopped working | A download failed because its link was refused or gone (HTTP 403, 404 or 410) | Opens [When the link expired](resume.md#when-the-link-expired) |
+| A speed limit for one download | 2 downloads run at once, neither with a limit of its own | Opens [Before you add](add-a-download.md#before-you-add) |
+| Checking a file | A disk image or installer (`.iso`, `.img`, `.exe`, `.msi`, `.deb`, `.AppImage`) finished without a checksum | Opens [Before you add](add-a-download.md#before-you-add) |
+| Mirrors for large files | You added a download over 1 GiB from one link | Opens [Mirrors](add-a-download.md#mirrors) |
+| Choosing the columns | The window is wide, the list hides some columns, and the window has been open 5 minutes | Lights **Choose columns** above the list |
+
+**Help** (the **?** in the title bar), then **Tips**, lists every tip, whether it was shown or dismissed, and its button, with the **Show tips** switch. A tip that turns a feature on says **Already on** once it is.
 
 On Linux the tray needs an AppIndicator library. Without a tray, closing the window quits Apollo Download Manager, and it never starts hidden.
 

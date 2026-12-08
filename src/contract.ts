@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 /** Must equal `velocity_core::COMMAND_API_VERSION`; the app refuses to start on a mismatch. */
-export const COMMAND_API_VERSION = 44;
+export const COMMAND_API_VERSION = 45;
 
 const bytes = z.number().int().nonnegative();
 
@@ -546,7 +546,21 @@ export const GuideStateSchema = z.enum(['unseen', 'finished', 'skipped']);
 export type GuideState = z.infer<typeof GuideStateSchema>;
 
 /** The tips (#460): each once, at the moment it helps. */
-export const TipIdSchema = z.enum(['restartOnNetwork', 'closeToTray', 'chooseMagnetFiles']);
+export const TipIdSchema = z.enum([
+  'restartOnNetwork',
+  'closeToTray',
+  'chooseMagnetFiles',
+  // #546
+  'skipAddDialog',
+  'keepAwake',
+  'startAtLogin',
+  'whenFinished',
+  'freshLink',
+  'speedLimit',
+  'checksum',
+  'mirrors',
+  'chooseColumns',
+]);
 export type TipId = z.infer<typeof TipIdSchema>;
 /** Whether tips show, and which ones were shown or dismissed; saved by `set_tips`, apart from the Settings form. */
 export const TipsSettingsSchema = z.strictObject({ enabled: z.boolean(), shown: z.array(TipIdSchema), dismissed: z.array(TipIdSchema) });
