@@ -9,7 +9,7 @@ const released = (changelog as { versions: { version: string }[] }).versions.map
 // #496: What's new shows the changelog, bundled with the app.
 describe('What’s new', () => {
   it('shows the running version first, then every earlier one, newest first', () => {
-    render(<WhatsNewDialog app={app('0.2.0')} onClose={() => undefined} />);
+    render(<WhatsNewDialog app={app(released[0] ?? '')} onClose={() => undefined} />);
     const dialog = screen.getByRole('dialog', { name: 'What’s new' });
     const headings = within(dialog).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(headings).toEqual(released.map((v, i) => `Version ${v}, ${(changelog as { versions: { date: string }[] }).versions[i]?.date ?? ''}`));

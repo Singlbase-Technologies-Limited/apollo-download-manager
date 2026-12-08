@@ -2,6 +2,53 @@
 
 What changed in each version of Apollo Download Manager, which had an earlier name until 0.2.0. Versions follow [Semantic Versioning](https://semver.org/); while V2 is below 1.0.0, a minor version may change things that break. How sections are drafted from the merged pull requests, and edited into release notes, is in [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## 0.3.0 - 2026-12-08
+
+More control over torrents, mirrors for large files, a way to rescue a download whose link expired, and help finding what the app can do: a short guided tour and tips at the moment they help. Install it over 0.2.0: your downloads, settings and history are kept.
+
+### Finding your way
+
+- **A short guided tour** after Get started lights each part of the window in turn: adding, the list, categories, the browser, the queue and help. It is offered once to people coming from 0.2.0 too, and can be skipped; **Help, Show the guide again** replays it (#463).
+- **Tips at the moment they help,** in a small card at the bottom right, at most one a session. Some turn a feature on, such as restarting downloads when the network is back; others, marked **Show me**, light the control or open the guide where the feature is described. **Help, Tips** lists all 12, and **Show tips** in Settings, General turns them off (#460, #546).
+- **Help, What's new** shows each version's changes (#496).
+- **The user guide** is organised by task, with groups in its sidebar, in the app and on the website (#425, #488).
+- **The row whose details are open** stays highlighted (#464).
+
+### Downloads
+
+- **When a link expires,** **Use a new link…** in a download's menu takes a fresh link and continues from where it stopped, if the file is the same size. Adding the fresh link from the browser or the Add dialog offers the same: **Continue the stopped download** (#466, #540).
+- **Mirrors:** **Find mirrors** in the Add dialog's advanced options, or **Mirrors…** in a download's menu, reads the official mirror list of the link's project, such as Ubuntu's or Fedora's, and lists the mirrors a server announces. You choose which to use, and the download takes parts from several at once (#324).
+- **Numbered series:** a link such as `file[001-100].zip` adds one download per number, and the dialog shows how many before you add them (#468).
+- **When downloads finish,** the power button at the bottom right can put the computer to sleep, shut it down or close Apollo Download Manager, with a minute to change your mind. **Keep the computer awake while downloading** (Settings, General) stops it sleeping during downloads; the screen can still turn off (#467).
+- **A steadier speed, and a far better time left,** both tuned on real downloads (#330).
+- **On Windows,** finished downloads and torrent files are marked as coming from the internet, as a browser marks them, so Windows checks them before they run (#469).
+- **Notifications on Windows:** several downloads finishing together give one notification, and notifications no longer use up system resources over long sessions (#541).
+- **SFTP:** "Trust this server?" no longer comes back at every start, and trusting works after the transfer engine restarts (#459).
+
+### Torrents
+
+- **Download in order,** and each file's first and last pieces first, so a video can start playing early (#470).
+- **Bind torrents to one network adapter,** such as a VPN's (Settings, BitTorrent). If the VPN disconnects, torrents stop finding peers rather than use your normal connection (#471).
+- **Remember a torrent's trackers** in the system keychain when you tick it in the Add dialog, so a private torrent keeps its trackers, which can carry your passkey, after a restart (#472).
+- **Torrents connect to nothing** until the first one is added (#521).
+- **Plain words about sharing:** the app says that torrents upload while they download, and that other peers see your address (#520).
+
+### Your browser
+
+- **Find the files on a page:** the extension lists a page's downloadable files, and sends the ones you choose to Apollo Download Manager together (#426).
+- **Firefox:** **Get the extension** in Settings, Browser opens the add-on's Firefox Add-ons page (#240).
+
+### Website and documents
+
+- **The online user guide** now matches the newest release, from this one on, and the website's pages use more of a wide screen (#547, #549).
+- **The developer guide** has diagrams drawn on GitHub and the website, and links every file it names (#425, #484).
+- **Apollo Download Manager stays free software** under GPL-3.0-only, with no closed editions and no monetisation (#530). The licensing, diagnostics and security documents were brought up to date, and each extension store's privacy form says what the extension handles (#522, #523).
+- **Diagnostics:** the app warns before you attach diagnostics to a public issue, and offers a private route (#524).
+
+### Security
+
+- Dependency updates: zlib 1.4, rustix 1.1.6, libz-sys 1.1.33, url 2.5.9, cookie 0.18.3, serde_json 1.0.157, curve25519-dalek 5.1.0, cross-spawn 7.1.2 and russh 0.65.1 (#506, #516, #533, #535). Two advisories in test-only and build-time tools are accepted, with the reason recorded (#506, #537).
+
 ## 0.2.0 - 2026-11-10
 
 The first version named **Apollo Download Manager**, with a new look, a browser extension in the Chrome Web Store, and a user guide in the app. Install it over 0.1.x, which had an earlier name: your downloads, settings and history are kept, and on Windows the browsers keep working ([Upgrading](docs/user/installing.md#upgrading)).
