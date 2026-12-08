@@ -219,7 +219,7 @@ function screenImage(id, up, eager = false, className = '') {
   if (!s) throw new Error(`site/content/screens.json has no screen ${id}`);
   const file = (suffix) => `${up}screens/${s.id}${suffix}.webp`;
   const srcset = [...SCREEN_WIDTHS.map((w) => `${file(`-${String(w)}`)} ${String(w)}w`), `${file('')} 2880w`].join(', ');
-  return `<img${className ? ` class="${className}"` : ''} src="${file('')}" srcset="${srcset}" sizes="(max-width: 1208px) 100vw, 1160px" alt="${esc(s.alt)}" width="1440" height="780"${eager ? ' fetchpriority="high"' : ' loading="lazy"'}>`;
+  return `<img${className ? ` class="${className}"` : ''} src="${file('')}" srcset="${srcset}" sizes="(min-width: 1728px) 1632px, (min-width: 1600px) calc(100vw - 48px), (min-width: 1440px) 1352px, (min-width: 1328px) 1232px, 100vw" alt="${esc(s.alt)}" width="1440" height="780"${eager ? ' fetchpriority="high"' : ' loading="lazy"'}>`;
 }
 
 const screenFigure = (id, up, eager) => `<figure class="shot">${screenImage(id, up, eager)}<figcaption>${SCREEN_CAPTION}</figcaption></figure>`;
