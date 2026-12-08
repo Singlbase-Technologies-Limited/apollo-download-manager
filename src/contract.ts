@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 /** Must equal `velocity_core::COMMAND_API_VERSION`; the app refuses to start on a mismatch. */
-export const COMMAND_API_VERSION = 43;
+export const COMMAND_API_VERSION = 44;
 
 const bytes = z.number().int().nonnegative();
 
@@ -445,13 +445,22 @@ export const DuplicateSchema = z.strictObject({
 });
 export type Duplicate = z.infer<typeof DuplicateSchema>;
 
+/** A failed or paused download a fresh link can continue (#540), matched on its folder and name. */
+export const StoppedDownloadSchema = z.strictObject({
+  existingId: z.string().min(1),
+  status: z.enum(['failed', 'paused']),
+  completedBytes: z.number().int().nonnegative(),
+  totalBytes: z.number().int().nonnegative().nullable(),
+});
+export type StoppedDownload = z.infer<typeof StoppedDownloadSchema>;
+
 /** What adding one link or `.torrent` file did (#60). */
 export const AddOutcomeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('added'), id: z.string().min(1) }),
   /** A Metalink file added every file it lists (#222), in its order. */
   z.strictObject({ kind: z.literal('metalinkAdded'), ids: z.array(z.string().min(1)) }),
-  /** The name is taken: nothing was added. */
-  z.strictObject({ kind: z.literal('conflict'), check: DestinationCheckSchema }),
+  /** The name is taken: nothing was added. `stopped` is a download the link could continue instead (#540). */
+  z.strictObject({ kind: z.literal('conflict'), check: DestinationCheckSchema, stopped: StoppedDownloadSchema.nullable() }),
   /** It was added before: nothing was added. */
   z.strictObject({ kind: z.literal('duplicate'), duplicate: DuplicateSchema }),
   z.strictObject({ kind: z.literal('failed'), code: ErrorCodeSchema }),

@@ -28,7 +28,12 @@ To skip that, tick **Remember this login in the system keychain** when you add t
 
 ## When the link expired
 
-Links from file hosts and download sites often stop working after a while. The download then fails with "The download link expired". Get a fresh link for the same file, for example by clicking the download again on the site, and copy it. Then choose **Use a new link…** in the download's right-click menu or in the details panel's menu, and paste it.
+Links from file hosts and download sites often stop working after a while. The download then fails with "The download link expired". Get a fresh link for the same file, for example by clicking the download again on the site. There are two ways to give it to the download:
+
+- **Add the fresh link as usual:** from the browser, or pasted in **Add download**. When a failed or paused download in your list has the same file name in the same folder, the Add window offers **Continue the stopped download**, with how much is already done, before **Keep both (rename)**. Choosing it adds nothing new to the list.
+- **By hand:** copy the fresh link, choose **Use a new link…** in the download's right-click menu or in the details panel's menu, and paste it.
+
+Either way:
 
 - **It continues from where it stopped,** if the new link is for a file of the same size. Since a new link can't prove it's exactly the same file, the download is shown as not verified, unless you gave a checksum.
 - **A file of another size is refused:** nothing is changed, and the download says so. Use another link, or choose **Start as a new download** in the same window.

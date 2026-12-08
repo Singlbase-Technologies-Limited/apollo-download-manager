@@ -1260,7 +1260,8 @@ mod torrent_links;
 mod torrents;
 
 pub use adding::{
-    is_torrent_link, AddOutcome, AddRequest, AddResult, Duplicate, FETCH_WAIT, MAX_ADD,
+    is_torrent_link, AddOutcome, AddRequest, AddResult, Duplicate, StoppedDownload, FETCH_WAIT,
+    MAX_ADD,
 };
 pub use batch::MAX_BATCH;
 pub use mirrors::{DownloadMirrors, MirrorReply, MIRROR_LIST_WAIT};

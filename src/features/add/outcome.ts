@@ -1,5 +1,5 @@
 // What one Add request did, sorted for the user (#60): added, taken names, duplicates and failures.
-import type { AddRequest, AddResult, DestinationCheck, Duplicate } from '../../contract';
+import type { AddRequest, AddResult, DestinationCheck, Duplicate, StoppedDownload } from '../../contract';
 import { ERROR_MESSAGES } from '../../lib/errors';
 import { linkKind } from './addLogic';
 
@@ -7,7 +7,8 @@ import { linkKind } from './addLogic';
 export interface Outcome {
   /** Added so far, this request and the ones before it. */
   added: number;
-  conflicts: { source: string; check: DestinationCheck; torrent: boolean }[];
+  /** `stopped`: a failed or paused download this link can continue instead (#540). */
+  conflicts: { source: string; check: DestinationCheck; torrent: boolean; stopped: StoppedDownload | null }[];
   duplicates: { source: string; duplicate: Duplicate }[];
   errors: { source: string; message: string }[];
   /** What was sent: which sources are links and which `.torrent` files. */
@@ -30,7 +31,7 @@ export function sortOutcome(results: AddResult[], request: AddRequest, addedBefo
       case 'conflict': {
         const kind = linkKind(source);
         const torrent = request.torrentFiles.includes(source) || kind === 'magnet' || kind === 'torrentLink';
-        outcome.conflicts.push({ source, check: o.check, torrent });
+        outcome.conflicts.push({ source, check: o.check, torrent, stopped: o.stopped });
         break;
       }
       case 'duplicate':

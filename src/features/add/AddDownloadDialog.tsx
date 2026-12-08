@@ -13,7 +13,7 @@ import { Field } from '../../components/Field';
 import { Input } from '../../components/Input';
 import { Select } from '../../components/Select';
 import { Textarea } from '../../components/Textarea';
-import type { AddRequest, AddResult, SeedPolicy, Settings } from '../../contract';
+import type { AddRequest, AddResult, SeedPolicy, Settings, StoppedDownload } from '../../contract';
 import { api } from '../../lib/api';
 import { toApiError } from '../../lib/errors';
 import { formatBytes } from '../../lib/format';
@@ -103,6 +103,8 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  /** The link being sent to a stopped download (#540), while it is. */
+  const [continuing, setContinuing] = useState<string | null>(null);
 
   const files = torrentFiles.length + metalinkFiles.length;
   // Pattern links such as file[001-100].zip become one link per value (#468).
@@ -264,6 +266,27 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
     }
   };
 
+  /** Continues a stopped download with `source`, its fresh link (#540): nothing new is added. Closes once nothing else is left to answer. */
+  const continueStopped = async (source: string, stopped: StoppedDownload) => {
+    if (!outcome) return;
+    setContinuing(source);
+    try {
+      await api.useNewLink(stopped.existingId, source);
+      const left = { ...outcome, conflicts: outcome.conflicts.filter((c) => c.source !== source) };
+      if (left.conflicts.length === 0 && left.duplicates.length === 0 && left.errors.length === 0) {
+        toast.success(left.added === 0 ? 'The stopped download continues' : `The stopped download continues, and ${plural(left.added, 'download')} added`);
+        onClose();
+        return;
+      }
+      toast.success('The stopped download continues');
+      setOutcome(left);
+    } catch (e) {
+      toast.error(`It couldn’t continue: ${toApiError(e).message}`);
+    } finally {
+      setContinuing(null);
+    }
+  };
+
   const submit = (startPaused: boolean) => {
     if (blocked) return;
     if (preview.data && choice.error !== null) {
@@ -355,7 +378,7 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
       }
     >
       {outcome ? (
-        <AddOutcomeView outcome={outcome} />
+        <AddOutcomeView outcome={outcome} continuing={continuing} onContinue={(source, stopped) => void continueStopped(source, stopped)} />
       ) : (
         <div className="space-y-4">
           {fromBrowser ? (

@@ -4673,20 +4673,122 @@
      "content": [
       {
        "type": "text",
-       "text": "Links from file hosts and download sites often stop working after a while. The download then fails with \"The download link expired\". Get a fresh link for the same file, for example by clicking the download again on the site, and copy it. Then choose "
-      },
-      {
-       "type": "strong",
-       "content": [
-        {
-         "type": "text",
-         "text": "Use a new link…"
-        }
-       ]
-      },
+       "text": "Links from file hosts and download sites often stop working after a while. The download then fails with \"The download link expired\". Get a fresh link for the same file, for example by clicking the download again on the site. There are two ways to give it to the download:"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "type": "text",
+          "text": ""
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Add the fresh link as usual:"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " from the browser, or pasted in "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Add download"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": ". When a failed or paused download in your list has the same file name in the same folder, the Add window offers "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Continue the stopped download"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": ", with how much is already done, before "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Keep both (rename)"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": ". Choosing it adds nothing new to the list."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "type": "text",
+          "text": ""
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "By hand:"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " copy the fresh link, choose "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Use a new link…"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " in the download's right-click menu or in the details panel's menu, and paste it."
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "content": [
       {
        "type": "text",
-       "text": " in the download's right-click menu or in the details panel's menu, and paste it."
+       "text": "Either way:"
       }
      ]
     },
@@ -4914,7 +5016,7 @@
     {
      "anchor": "when-the-link-expired",
      "heading": "When the link expired",
-     "text": "Links from file hosts and download sites often stop working after a while. The download then fails with \"The download link expired\". Get a fresh link for the same file, for example by clicking the download again on the site, and copy it. Then choose Use a new link… in the download's right-click menu or in the details panel's menu, and paste it. It continues from where it stopped, if the new link is for a file of the same size. Since a new link can't prove it's exactly the same file, the download is shown as not verified, unless you gave a checksum. A file of another size is refused: nothing is changed, and the download says so. Use another link, or choose Start as a new download in the same window. Logins go only to their own server: if the new link is on another server, the download's login, custom headers and SSH key aren't sent there, and a login saved in the keychain is deleted. For a failed or paused download from a link, not for a torrent."
+     "text": "Links from file hosts and download sites often stop working after a while. The download then fails with \"The download link expired\". Get a fresh link for the same file, for example by clicking the download again on the site. There are two ways to give it to the download: Add the fresh link as usual: from the browser, or pasted in Add download. When a failed or paused download in your list has the same file name in the same folder, the Add window offers Continue the stopped download, with how much is already done, before Keep both (rename). Choosing it adds nothing new to the list. By hand: copy the fresh link, choose Use a new link… in the download's right-click menu or in the details panel's menu, and paste it. Either way: It continues from where it stopped, if the new link is for a file of the same size. Since a new link can't prove it's exactly the same file, the download is shown as not verified, unless you gave a checksum. A file of another size is refused: nothing is changed, and the download says so. Use another link, or choose Start as a new download in the same window. Logins go only to their own server: if the new link is on another server, the download's login, custom headers and SSH key aren't sent there, and a login saved in the keychain is deleted. For a failed or paused download from a link, not for a torrent."
     },
     {
      "anchor": "when-a-download-starts-again",
@@ -12494,7 +12596,7 @@
        [
         {
          "type": "text",
-         "text": "Copy the link again, then choose "
+         "text": "Get the link again, for example by clicking the download on the site: the Add window offers to continue the stopped download. Or copy it and choose "
         },
         {
          "type": "strong",
@@ -12507,7 +12609,7 @@
         },
         {
          "type": "text",
-         "text": ": the download continues from where it stopped ("
+         "text": ". Either way it continues from where it stopped ("
         },
         {
          "type": "link",
@@ -13717,7 +13819,7 @@
     {
      "anchor": "links-and-servers",
      "heading": "Links and servers",
-     "text": "Message What it means What to do \"The server name could not be resolved. Check the link's spelling, …\" No network, a name that doesn't exist (in the link or the proxy's), or a server reachable only over IPv6 on a network without IPv6 internet Check the link's spelling, the proxy's address if you set one, and your internet connection. Apollo Download Manager tries a few times first, then waits for you to Retry \"This computer has no network connection to the server. …\" Wi-Fi off, a cable out, or an IPv6-only server on a network without IPv6 Check that Wi-Fi or the cable is connected. A download that had started keeps trying for about 5 minutes, and goes on from where it stopped once the network is back \"The file was not found on the server. The link may have expired.\" (HTTP 404) The address is wrong or no longer valid Get a new link from the site \"The file wasn't found on the server.\" (FTP) The FTP server has no file at that path Check the path in the link; FTP paths are often case-sensitive \"The download link expired. …\" The link worked when the download started, then the server refused it. Signed links, such as cloud storage's, expire after a set time Copy the link again, then choose Use a new link…: the download continues from where it stopped (Resume after a break) \"The server denied access to the file. …\" (HTTP 403) Refused, or the link expired Get a new link from the site \"The server redirected to an insecure http:// address, …\" A secure link redirected to an unencrypted address The download stops and asks: Continue over http in its details panel goes on for this download only. Choose it only if you trust the network. Otherwise ask the site for an https:// link \"The address, or a redirect, uses a protocol that is not allowed. …\" The link redirected to another kind of address, such as ftp:// or file:// Use the address the redirect named directly, if Apollo Download Manager downloads it \"The server redirected too many times. …\" The link redirects in a loop, or through more than 10 addresses Open the link in a browser to see where it ends, and use that address"
+     "text": "Message What it means What to do \"The server name could not be resolved. Check the link's spelling, …\" No network, a name that doesn't exist (in the link or the proxy's), or a server reachable only over IPv6 on a network without IPv6 internet Check the link's spelling, the proxy's address if you set one, and your internet connection. Apollo Download Manager tries a few times first, then waits for you to Retry \"This computer has no network connection to the server. …\" Wi-Fi off, a cable out, or an IPv6-only server on a network without IPv6 Check that Wi-Fi or the cable is connected. A download that had started keeps trying for about 5 minutes, and goes on from where it stopped once the network is back \"The file was not found on the server. The link may have expired.\" (HTTP 404) The address is wrong or no longer valid Get a new link from the site \"The file wasn't found on the server.\" (FTP) The FTP server has no file at that path Check the path in the link; FTP paths are often case-sensitive \"The download link expired. …\" The link worked when the download started, then the server refused it. Signed links, such as cloud storage's, expire after a set time Get the link again, for example by clicking the download on the site: the Add window offers to continue the stopped download. Or copy it and choose Use a new link…. Either way it continues from where it stopped (Resume after a break) \"The server denied access to the file. …\" (HTTP 403) Refused, or the link expired Get a new link from the site \"The server redirected to an insecure http:// address, …\" A secure link redirected to an unencrypted address The download stops and asks: Continue over http in its details panel goes on for this download only. Choose it only if you trust the network. Otherwise ask the site for an https:// link \"The address, or a redirect, uses a protocol that is not allowed. …\" The link redirected to another kind of address, such as ftp:// or file:// Use the address the redirect named directly, if Apollo Download Manager downloads it \"The server redirected too many times. …\" The link redirects in a loop, or through more than 10 addresses Open the link in a browser to see where it ends, and use that address"
     },
     {
      "anchor": "logins-and-servers",
