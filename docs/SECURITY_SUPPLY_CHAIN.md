@@ -35,6 +35,9 @@ What the check found or accepts, checked 2026-10-30:
 | RUSTSEC-2026-0486 | rustix 1.1.5: the xattr functions mark unwritten bytes as initialised for a zero-length buffer (unsound) | async-io, for zbus and notify-rust, the desktop notifications on Linux | **Fixed** in #506: rustix 1.1.6 |
 | RUSTSEC-2026-0592 | url 2.5.8: `Url::origin()` overflows the stack on a URL nested in many `blob:` prefixes | velocity-core (links, #67), and reqwest through Tauri's dialog plugin | **Fixed** in #516: url 2.5.9. Links over 8 KiB are refused, so the 50 KB chain couldn't reach `origin()` in `new_link.rs` |
 | RUSTSEC-2026-0594 | cookie 0.18.2: private cookie nonces can repeat after `fork()` without `exec()` | tauri | **Fixed** in #516: cookie 0.18.3. Apollo DM never forks without exec and uses no private cookies |
+| RUSTSEC-2026-0650, RUSTSEC-2026-0649 | serde_json 1.0.154: with `raw_value`, crafted JSON gets past the nesting limit and can overflow the stack; a `RawValue` read from a `Map` isn't checked | Every crate; `raw_value` is on in the desktop app through Tauri | **Fixed** in #533: serde_json 1.0.157. The app parses JSON from the native host, the torrent helper and mirror lists, so a crash was possible in principle; Apollo DM's own code never uses `RawValue` |
+| RUSTSEC-2026-0620 | curve25519-dalek 5.0.0: the AVX-512 backend can compute a wrong scalar multiplication on an attacker-chosen point | russh and ed25519-dalek, the SFTP client | **Fixed** in #533: curve25519-dalek 5.1.0. No build turns on the AVX-512 backend, so it wasn't reached |
+| (yanked) | async-executor 1.14.0: yanked by its authors | async-io and zbus, Linux | **Fixed** in #533: async-executor 1.14.1 |
 
 npm, checked 2026-11-17:
 
