@@ -176,7 +176,8 @@ fn percent_encode(bytes: &[u8]) -> Vec<u8> {
     out
 }
 
-fn base64(bytes: &[u8]) -> Vec<u8> {
+/// Standard base64 without `=` padding.
+pub(crate) fn base64(bytes: &[u8]) -> Vec<u8> {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = Vec::new();
     for chunk in bytes.chunks(3) {
