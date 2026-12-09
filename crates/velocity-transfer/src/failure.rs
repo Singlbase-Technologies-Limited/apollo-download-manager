@@ -26,7 +26,8 @@ pub(crate) fn status_failure(status: u16) -> Option<TransferError> {
             "The proxy requires authentication. Check its user name and password in Settings, Proxy."
                 .to_owned(),
         ),
-        403 => (
+        // GitHub's release-asset links answer `618 jwt:expired` where others answer 403 (#574).
+        403 | 618 => (
             Permanent,
             "The server denied access to the file. The link may have expired.".to_owned(),
         ),
@@ -75,11 +76,12 @@ pub(crate) fn status_failure(status: u16) -> Option<TransferError> {
 
 /// [`status_failure`] for an answer after a download's first: a `403` there means a signed link
 /// that worked has expired, which needs a fresh link from the browser (report section 5.3, #45).
+/// GitHub's release-asset links say so with `618 jwt:expired` (#574).
 pub(crate) fn later_status_failure(status: u16) -> Option<TransferError> {
-    if status == 403 {
+    if matches!(status, 403 | 618) {
         return Some(TransferError::new(
             FailureClass::Permanent,
-            Some(403),
+            Some(status),
             "The download link expired. Get a fresh link from the browser, then choose Use a new link… to continue from where it stopped.",
         ));
     }
@@ -87,11 +89,11 @@ pub(crate) fn later_status_failure(status: u16) -> Option<TransferError> {
 }
 
 /// Whether `error` is a server refusing a link that may have expired: `401`, `403`, `404` or `410`
-/// (#565, PO decision). A fresh link for the same file can continue the download, so the bytes a
-/// checkpoint recorded are kept for it.
+/// (#565, PO decision), or GitHub's `618` (#574). A fresh link for the same file can continue the
+/// download, so the bytes a checkpoint recorded are kept for it.
 pub(crate) fn link_refused(error: &TransferError) -> bool {
     error.class == FailureClass::Permanent
-        && matches!(error.http_status, Some(401 | 403 | 404 | 410))
+        && matches!(error.http_status, Some(401 | 403 | 404 | 410 | 618))
 }
 
 /// A whole file that doesn't match its checksum (#46, report section 5.3). Permanent (PO decision
@@ -429,6 +431,32 @@ mod tests {
         assert!(!expired.message.contains("403"), "{}", expired.message);
         for status in [200, 206, 301, 416] {
             assert_eq!(status_failure(status), None, "{status}");
+        }
+    }
+
+    #[test]
+    fn githubs_618_is_an_expired_link_whose_bytes_are_kept() {
+        // #574: GitHub's release-asset links answer `618 jwt:expired` once their token ran out,
+        // where other signed links answer 403.
+        let later = later_status_failure(618).expect("618 is an error");
+        assert_eq!(
+            (later.class, later.http_status),
+            (FailureClass::Permanent, Some(618))
+        );
+        assert!(later.message.contains("link expired"), "{}", later.message);
+        let first = status_failure(618).expect("618 is an error");
+        assert_eq!(
+            (first.class, first.http_status),
+            (FailureClass::Permanent, Some(618))
+        );
+        assert!(
+            first.message.contains("may have expired"),
+            "{}",
+            first.message
+        );
+        for e in [&later, &first] {
+            assert!(!e.message.contains("618"), "{}", e.message);
+            assert!(link_refused(e), "a new link continues it: {}", e.message);
         }
     }
 

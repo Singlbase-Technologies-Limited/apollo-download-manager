@@ -53,7 +53,9 @@ export type ConfirmKind = Confirm['kind'];
 
 export const TransferErrorSchema = z.strictObject({
   class: FailureClassSchema,
-  httpStatus: z.number().int().min(100).max(599).nullable(),
+  // Any three-digit status a server sent, not only the ones RFC 9110 defines: GitHub answers 618
+  // to an expired link, and one rejected record would keep the whole list from loading (#574).
+  httpStatus: z.number().int().min(100).max(999).nullable(),
   message: z.string(),
   retryable: z.boolean(),
   hostKey: HostKeyCheckSchema.nullable(),

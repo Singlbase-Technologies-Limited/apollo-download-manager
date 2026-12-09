@@ -31,8 +31,8 @@ describe('the tips the download list asks for (#546)', () => {
     expect(tipsFor([makeRecord({ status: 'failed', error: failure({ noNetwork: true }) })], ctx)).toEqual(['restartOnNetwork']);
   });
 
-  it('a link that stopped working (403, 404 or 410): continue from a fresh link, never for a torrent', () => {
-    for (const httpStatus of [403, 404, 410]) expect(tipsFor([makeRecord({ status: 'failed', error: failure({ httpStatus }) })], ctx)).toEqual(['freshLink']);
+  it('a link that stopped working (403, 404, 410, or GitHub’s 618, #574): continue from a fresh link, never for a torrent', () => {
+    for (const httpStatus of [403, 404, 410, 618]) expect(tipsFor([makeRecord({ status: 'failed', error: failure({ httpStatus }) })], ctx)).toEqual(['freshLink']);
     expect(tipsFor([makeRecord({ status: 'failed', error: failure({ httpStatus: 500 }) })], ctx)).toEqual([]);
     expect(tipsFor([makeRecord({ kind: 'torrent', status: 'failed', error: failure({ httpStatus: 404 }) })], ctx)).toEqual([]);
   });

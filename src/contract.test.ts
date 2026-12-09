@@ -216,6 +216,17 @@ describe('schemas reject drift', () => {
     ).toThrow();
   });
 
+  it('keeps any three-digit status a server sent: GitHub answers 618 to an expired link (#574)', () => {
+    const r = record();
+    const error = r.error as Record<string, unknown>;
+    for (const httpStatus of [100, 599, 618, 999]) {
+      expect(DownloadRecordSchema.parse({ ...r, error: { ...error, httpStatus } }).error?.httpStatus).toBe(httpStatus);
+    }
+    for (const httpStatus of [99, 1000]) {
+      expect(() => DownloadRecordSchema.parse({ ...r, error: { ...error, httpStatus } })).toThrow();
+    }
+  });
+
   it('an engine state the UI doesn’t know', () => {
     expect(() => EngineHealthSchema.parse({ state: 'sleeping' })).toThrow();
     expect(() => EngineHealthSchema.parse({ state: 'restarting' })).toThrow();

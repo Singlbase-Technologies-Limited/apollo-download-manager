@@ -16,8 +16,8 @@ export interface TriggerContext {
   columnsHidden?: boolean;
 }
 
-/** A link that stopped working: forbidden, gone or not found, as an expired link answers. */
-const DEAD_LINK = new Set([403, 404, 410]);
+/** A link that stopped working: forbidden, gone or not found, as an expired link answers; GitHub says 618 (#574). */
+const DEAD_LINK = new Set([403, 404, 410, 618]);
 /** Disk images and installers: the files a publisher usually gives a checksum for. */
 const CHECKSUMMED = /\.(iso|img|exe|msi|deb|appimage)$/i;
 const GIB = 1024 ** 3;
