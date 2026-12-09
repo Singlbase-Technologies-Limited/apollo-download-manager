@@ -375,6 +375,7 @@ void Session::set_limits(std::uint64_t id, std::int32_t upload, std::int32_t dow
 }
 
 void Session::force_reannounce(std::uint64_t id) const { handle(id).force_reannounce(0, -1, lt::torrent_handle::ignore_min_interval); }
+void Session::force_dht_announce(std::uint64_t id) const { handle(id).force_dht_announce(); }
 void Session::force_recheck(std::uint64_t id) const { handle(id).force_recheck(); }
 
 void Session::flush(std::uint64_t id) const { handle(id).flush_cache(); }
@@ -492,6 +493,8 @@ void Session::connect_peer(std::uint64_t id, rust::Str ip, std::uint16_t port) c
 }
 
 std::uint16_t Session::listen_port() const { return ses_->listen_port(); }
+
+bool Session::is_dht_running() const { return ses_->is_dht_running(); }
 
 std::unique_ptr<Session> new_session(SessionConfig const& cfg) {
     return std::make_unique<Session>(cfg);

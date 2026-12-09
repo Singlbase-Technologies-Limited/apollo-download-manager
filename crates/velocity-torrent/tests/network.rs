@@ -437,3 +437,62 @@ fn a_public_torrent_still_gets_the_extra_tracker() {
         .unwrap();
     assert_eq!(engine.trackers(id).unwrap().len(), 1);
 }
+
+/// #559: going online starts the DHT only once its bootstrap nodes are resolved, after the first
+/// torrent was added, and libtorrent then waited for its round-robin timer (15 minutes for one
+/// torrent) before asking the DHT for that torrent's peers. The helper now asks as soon as the
+/// DHT runs. The bootstrap node is a UDP socket that records what it's sent and never answers. It
+/// listens on the machine's own address, not loopback, which libtorrent keeps out of the DHT;
+/// nothing leaves the machine.
+#[test]
+fn the_first_torrent_is_looked_up_on_the_dht_as_soon_as_it_starts() {
+    let router = std::net::UdpSocket::bind((own_address(), 0)).unwrap();
+    router
+        .set_read_timeout(Some(Duration::from_millis(200)))
+        .unwrap();
+    let node = router.local_addr().unwrap().to_string();
+    let (mut engine, _events) = helper_with(TorrentSettings {
+        dht: true,
+        dht_bootstrap_nodes: vec![node],
+        ..OFF
+    });
+    let dir = Dir::new("dht-first-torrent");
+    let uri = manifest()["magnets"]["v1-multi"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let hash = uri["magnet:?xt=urn:btih:".len()..][..40].to_owned();
+    engine
+        .add(spec(TorrentSource::Magnet { uri }, &dir.0, Vec::new()))
+        .unwrap();
+
+    let mut packet = [0u8; 2048];
+    let mut queries = Vec::new();
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(20) {
+        let Ok(n) = router.recv(&mut packet) else {
+            continue;
+        };
+        let query = String::from_utf8_lossy(&packet[..n]).into_owned();
+        if query.contains("get_peers") && hex(&packet[..n]).contains(&hash) {
+            return;
+        }
+        queries.push(query);
+    }
+    panic!("no DHT lookup of {hash} in 20 s; the node was sent {queries:?}");
+}
+
+/// The machine's IPv4 address on its default route. Connecting a UDP socket sends nothing: it
+/// only picks the local address, here towards TEST-NET-1 (RFC 5737).
+fn own_address() -> std::net::IpAddr {
+    let probe = std::net::UdpSocket::bind(("0.0.0.0", 0)).unwrap();
+    probe
+        .connect(("192.0.2.1", 9))
+        .expect("this test needs an IPv4 network address other than loopback");
+    let address = probe.local_addr().unwrap().ip();
+    assert!(
+        !address.is_unspecified() && !address.is_loopback(),
+        "{address}"
+    );
+    address
+}

@@ -190,6 +190,9 @@ pub mod ffi {
         fn piece_priorities(self: &Session, id: u64) -> Result<Vec<u8>>;
         fn set_limits(self: &Session, id: u64, upload: i32, download: i32) -> Result<()>;
         fn force_reannounce(self: &Session, id: u64) -> Result<()>;
+        /// Asks the DHT for the torrent's peers now, and announces it there, instead of at
+        /// libtorrent's next turn for it. Nothing for a torrent that doesn't use the DHT.
+        fn force_dht_announce(self: &Session, id: u64) -> Result<()>;
         fn force_recheck(self: &Session, id: u64) -> Result<()>;
         /// Write out everything still queued for the torrent's files and close them;
         /// a `cache_flushed` alert follows.
@@ -206,6 +209,8 @@ pub mod ffi {
         fn connect_peer(self: &Session, id: u64, ip: &str, port: u16) -> Result<()>;
         /// The first TCP port the session listens on, 0 before it listens.
         fn listen_port(self: &Session) -> u16;
+        /// Whether the DHT runs: it starts once its bootstrap nodes' names are resolved.
+        fn is_dht_running(self: &Session) -> bool;
     }
 }
 

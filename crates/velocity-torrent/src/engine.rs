@@ -593,6 +593,8 @@ struct State {
     /// Whether the session's networking is on: off until the first torrent is added or restored,
     /// then on until the helper stops (#521).
     online: bool,
+    /// Whether libtorrent's DHT ran at the last poll (#559).
+    dht_running: bool,
 }
 
 impl State {
@@ -709,6 +711,7 @@ impl Shared {
             .collect();
         self.send_resume_data(&alerts);
         self.send_moves(&alerts);
+        self.announce_when_the_dht_starts(&torrents);
         for seen in torrents {
             if let Some(params) = &seen.readd {
                 self.add_again(seen.id, params);
@@ -718,6 +721,28 @@ impl Shared {
             self.poll_one(&seen, lt, &alerts);
         }
         self.run_seed_queue();
+    }
+
+    /// Asks the DHT for every torrent's peers when it starts (#559). libtorrent starts it only once
+    /// its bootstrap nodes' names are resolved, which is after the first torrent is added (#521),
+    /// and doesn't then announce the torrents it already has: the first would wait for its turn,
+    /// 15 minutes with one torrent. Also when the DHT is switched back on, or a new proxy or
+    /// bootstrap list restarts it. Torrents added once it runs, libtorrent announces itself.
+    fn announce_when_the_dht_starts(&self, torrents: &[Seen]) {
+        let running = self.session.is_dht_running();
+        let started = {
+            let mut state = self.state();
+            let started = running && !state.dht_running;
+            state.dht_running = running;
+            started
+        };
+        if !started {
+            return;
+        }
+        for lt in torrents.iter().filter_map(|t| t.lt) {
+            // Removed meanwhile: nothing to announce.
+            let _ = self.session.force_dht_announce(lt);
+        }
     }
 
     /// Notes what libtorrent says about listening and port mapping.
@@ -1163,6 +1188,7 @@ impl LtEngine {
                 portmap,
                 proxy: None,
                 online: false,
+                dht_running: false,
             }),
             stop: AtomicBool::new(false),
             clock: AtomicU64::new(0),
