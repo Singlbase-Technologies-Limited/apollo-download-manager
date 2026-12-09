@@ -4570,6 +4570,35 @@ mod torrents {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// The helper reports a torrent that waits for a seeding slot as completed, then seeding once
+    /// it has one (#578): it stays in the list all along, in the unfinished part while it seeds.
+    #[test]
+    fn a_torrent_that_leaves_the_seeding_queue_to_seed_stays_in_the_list() {
+        let dir = folder("seed-from-queue");
+        let mut s = setup(3);
+        let id = with_metadata(&mut s, &dir, false);
+        s.torrents.complete(TorrentId(1));
+        s.torrents.seed_queued(TorrentId(1), true);
+        s.m.pump(T0 + 2);
+        assert_eq!(status(&s.m, &id), DownloadStatus::Completed);
+        s.torrents.seed_queued(TorrentId(1), false);
+        s.m.pump(T0 + 3);
+        assert_eq!(status(&s.m, &id), DownloadStatus::Seeding);
+        let listed: Vec<_> = s.m.snapshot().downloads.into_iter().map(|d| d.id).collect();
+        assert_eq!(
+            listed,
+            [id.as_str()],
+            "the seeding torrent is in the snapshot"
+        );
+        let order: Vec<_> = s.m.queue().into_iter().map(|e| e.id).collect();
+        assert_eq!(
+            order,
+            [id.as_str()],
+            "and in the queue order, with the unfinished ones"
+        );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn pause_resume_and_cancel_go_to_the_helper() {
         let dir = folder("lifecycle");

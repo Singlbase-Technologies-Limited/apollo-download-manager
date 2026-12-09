@@ -29,6 +29,7 @@ The `TorrentEngine` contract between the manager and the torrent helper: its com
 
 - **Events:** `changed { snapshot }`, `removed { id }`, and `resumeData { id, chunk }`, the torrent's resume data in chunks sent in order.
 - **A snapshot** also carries `uploadedBytes` and `seedingSecs`, over the torrent's life, and `seedQueued`.
+- **Completing with a seeding policy:** the helper first reports the torrent `completed` with `seedQueued`, in the seeding queue, then `seeding` once it has a slot, often in the same second. The manager takes a completed download out of its queue order and puts it back when it seeds, so the snapshot lists a seeding torrent with the unfinished downloads (#578).
 - **A `.torrent` file by path:** the helper reads the file itself. A large one would not fit the protocol's 4 MiB message limit.
 - **Errors:**
   - **The input:** `NOT_FOUND` for an unknown id or a missing file, `INVALID_INPUT` for metadata that doesn't pass the checks, `INVALID_FILENAME` for an unsafe name, `INVALID_URL` for a bad link or tracker, `DESTINATION_MISSING` or `INVALID_PATH` for the folder.
