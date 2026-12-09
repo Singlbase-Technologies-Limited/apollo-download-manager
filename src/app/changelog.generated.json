@@ -1,6 +1,99 @@
 {
  "versions": [
   {
+   "version": "0.3.1",
+   "date": "2026-12-09",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "type": "text",
+       "text": "Two fixes found while field testing 0.3.0. Install it over 0.3.0: your downloads, settings and history are kept."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "id": "fixes",
+     "content": [
+      {
+       "type": "text",
+       "text": "Fixes"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "type": "text",
+          "text": ""
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "When a link expires,"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " the part already downloaded is kept, so "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Use a new link…"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " continues from where it stopped instead of starting again. Before, a server refusing the link (401, 403, 404 or 410) deleted it (#565)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "type": "text",
+          "text": ""
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "The first torrent after the app starts"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " finds peers within seconds. Before, it could wait about 15 minutes for peers from the DHT when its trackers gave few (#559)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.3.0",
    "date": "2026-12-08",
    "blocks": [
@@ -1738,7 +1831,7 @@
     {
      "type": "heading",
      "level": 3,
-     "id": "fixes",
+     "id": "fixes-1",
      "content": [
       {
        "type": "text",
