@@ -190,11 +190,20 @@ impl FakeTorrentControl {
         t.peers = peers;
     }
 
-    /// Completed and waiting for a seeding slot, or not.
+    /// Completed and waiting for a seeding slot, or not. As the helper reports it (#578): waiting,
+    /// it is `Completed`; given a slot, it is `Seeding`. A torrent not yet complete keeps its status.
     pub fn seed_queued(&self, id: TorrentId, queued: bool) {
         let mut s = lock(&self.state);
         let t = s.torrents.get_mut(&id).expect("known torrent");
         t.snapshot.seed_queued = queued;
+        let total = t.snapshot.progress.total_bytes;
+        if total.is_some_and(|total| t.snapshot.progress.completed_bytes == total) {
+            t.snapshot.status = if queued {
+                DownloadStatus::Completed
+            } else {
+                DownloadStatus::Seeding
+            };
+        }
         s.changed(id);
     }
 

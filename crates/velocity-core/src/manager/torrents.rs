@@ -669,6 +669,10 @@ impl Manager {
         if record.status.is_terminal() {
             d.running = false;
             self.order.retain(|o| o != id);
+        } else if !self.order.iter().any(|o| o == id) {
+            // Out of the seeding queue, reported as completed, into seeding (#578): back in the
+            // order, or the snapshot would list it nowhere.
+            self.order.push(id.to_owned());
         }
         let d = &self.downloads[id];
         let record = &d.record;
