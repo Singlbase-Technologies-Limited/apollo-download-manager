@@ -40,6 +40,7 @@ public:
     rust::Vec<std::uint8_t> piece_priorities(std::uint64_t id) const;
     void set_limits(std::uint64_t id, std::int32_t upload, std::int32_t download) const;
     void force_reannounce(std::uint64_t id) const;
+    void force_dht_announce(std::uint64_t id) const;
     void force_recheck(std::uint64_t id) const;
     void flush(std::uint64_t id) const;
     void request_resume_data(std::uint64_t id) const;
@@ -48,6 +49,7 @@ public:
     rust::Vec<AlertEntry> pop_alerts() const;
     void connect_peer(std::uint64_t id, rust::Str ip, std::uint16_t port) const;
     std::uint16_t listen_port() const;
+    bool is_dht_running() const;
 
 private:
     lt::torrent_handle handle(std::uint64_t id) const;
