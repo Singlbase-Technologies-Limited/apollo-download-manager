@@ -688,9 +688,10 @@ fn a_link_that_stops_working_after_the_first_answer_has_expired() {
 
 #[test]
 fn a_link_refused_after_a_checkpoint_keeps_the_part_file_for_a_new_link() {
-    // #565 (PO decision): an expired link answers 401, 403, 404 or 410. The bytes a checkpoint
-    // recorded stay on disk, so a fresh link continues from them instead of from zero.
-    for status in [401, 403, 404, 410] {
+    // #565 (PO decision): an expired link answers 401, 403, 404 or 410, and GitHub's 618 (#574).
+    // The bytes a checkpoint recorded stay on disk, so a fresh link continues from them instead of
+    // from zero.
+    for status in [401, 403, 404, 410, 618] {
         let s = serve(
             FileHeaders::default(),
             Vec::new(),

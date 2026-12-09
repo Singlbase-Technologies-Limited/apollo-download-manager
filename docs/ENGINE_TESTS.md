@@ -37,7 +37,7 @@ How the transfer engine is tested, and what it doesn't do yet. Part of the engin
   - a resume whose ETag changed starts over;
   - the gap stream after ranges were lost, and a retried probe, are checked too;
   - an unasked encoding is stored as sent, a changed one starts over as one stream, and a resume needs its checkpoint's encoding;
-  - a `403` after the first answer says the link expired.
+  - a `403` after the first answer, or GitHub's `618` (#574), says the link expired.
 - **Retry fixtures:** `tests/retries.rs` covers #48's acceptance fixtures:
   - a `429` with `Retry-After: 5` gets no request before 5 s;
   - a reset storm backs off within its bounds and recovers, and one that doesn't end fails after 5 tries;

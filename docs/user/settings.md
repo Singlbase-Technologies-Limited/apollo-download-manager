@@ -42,7 +42,7 @@ What makes each tip appear is counted on this computer only, and never sent anyw
 | Long downloads and sleep | A download has more than 30 minutes left | Keeps the computer awake while downloading |
 | Carrying on after a restart | Apollo Download Manager opened with downloads still queued from before | Starts it when you sign in |
 | When downloads finish | 3 or more downloads run at once | Lights the power button in the status bar |
-| A link that stopped working | A download failed because its link was refused or gone (HTTP 403, 404 or 410) | Opens [When the link expired](resume.md#when-the-link-expired) |
+| A link that stopped working | A download failed because its link was refused or gone (HTTP 403, 404 or 410, or 618 from GitHub) | Opens [When the link expired](resume.md#when-the-link-expired) |
 | A speed limit for one download | 2 downloads run at once, neither with a limit of its own | Opens [Before you add](add-a-download.md#before-you-add) |
 | Checking a file | A disk image or installer (`.iso`, `.img`, `.exe`, `.msi`, `.deb`, `.AppImage`) finished without a checksum | Opens [Before you add](add-a-download.md#before-you-add) |
 | Mirrors for large files | You added a download over 1 GiB from one link | Opens [Mirrors](add-a-download.md#mirrors) |
