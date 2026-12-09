@@ -2,6 +2,15 @@
 
 What changed in each version of Apollo Download Manager, which had an earlier name until 0.2.0. Versions follow [Semantic Versioning](https://semver.org/); while V2 is below 1.0.0, a minor version may change things that break. How sections are drafted from the merged pull requests, and edited into release notes, is in [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## 0.3.1 - 2026-12-09
+
+Two fixes found while field testing 0.3.0. Install it over 0.3.0: your downloads, settings and history are kept.
+
+### Fixes
+
+- **When a link expires,** the part already downloaded is kept, so **Use a new link…** continues from where it stopped instead of starting again. Before, a server refusing the link (401, 403, 404 or 410) deleted it (#565).
+- **The first torrent after the app starts** finds peers within seconds. Before, it could wait about 15 minutes for peers from the DHT when its trackers gave few (#559).
+
 ## 0.3.0 - 2026-12-08
 
 More control over torrents, mirrors for large files, a way to rescue a download whose link expired, and help finding what the app can do: a short guided tour and tips at the moment they help. Install it over 0.2.0: your downloads, settings and history are kept.
