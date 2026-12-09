@@ -86,6 +86,14 @@ pub(crate) fn later_status_failure(status: u16) -> Option<TransferError> {
     status_failure(status)
 }
 
+/// Whether `error` is a server refusing a link that may have expired: `401`, `403`, `404` or `410`
+/// (#565, PO decision). A fresh link for the same file can continue the download, so the bytes a
+/// checkpoint recorded are kept for it.
+pub(crate) fn link_refused(error: &TransferError) -> bool {
+    error.class == FailureClass::Permanent
+        && matches!(error.http_status, Some(401 | 403 | 404 | 410))
+}
+
 /// A whole file that doesn't match its checksum (#46, report section 5.3). Permanent (PO decision
 /// on #274): retrying gets the same bytes unless they were damaged on the way, so the message says
 /// to check the checksum first. A retry by hand still downloads it again, and the part file stays
