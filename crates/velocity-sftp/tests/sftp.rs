@@ -448,7 +448,8 @@ fn an_https_proxy_is_refused_for_sftp() {
         FetchRequest::get("sftp://127.0.0.1:1/f.bin".to_owned()),
         options,
     );
-    assert_eq!(kind(&got.done), CurlFailure::Refused);
+    // #596: its own kind, so the words shown name the proxy, not a protocol that isn't allowed.
+    assert_eq!(kind(&got.done), CurlFailure::ProxyUnsupported);
     match &got.done {
         Err(FetchError::Sftp { message, .. }) => {
             assert!(message.contains("HTTPS proxy"), "{message}")

@@ -354,6 +354,9 @@ pub enum CurlFailure {
     TooManyRedirects,
     /// A URL or redirect outside the protocol allowlist, or a malformed URL.
     Refused,
+    /// The proxy set in Settings can't carry this protocol: SFTP through an HTTPS proxy, which
+    /// would need TLS in the SFTP layer (#596). Nothing was connected.
+    ProxyUnsupported,
     /// A redirect from `https` to `http`, refused until the user can confirm one (#40, #67).
     InsecureRedirect,
     /// The server's answer broke the protocol.

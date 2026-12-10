@@ -98,4 +98,5 @@ Cancelling the fetch, or dropping it, ends the task at its next step.
 | The login was refused, or there's no user name | `LoginDenied`: the login window opens (#249) | No |
 | The private key can't be opened (a wrong passphrase, or a file that isn't a private key) | `KeyUnreadable`: "The SSH key couldn't be opened. Check the key passphrase, and that the file is a private key.", and the login window opens (#592). The server never saw the key, so it isn't reported as a refused login | No |
 | No such file | `NotFound` | No |
+| An HTTPS proxy is set in Settings, Proxy: SFTP can go only through an HTTP or SOCKS5 proxy ([SECURITY_NETWORK.md](SECURITY_NETWORK.md)) | `ProxyUnsupported`: "SFTP can't go through an HTTPS proxy. Choose an HTTP or SOCKS5 proxy in Settings, Proxy." Nothing is connected (PO decision on #596: the link is still accepted) | No |
 | The connection was refused, or broke part way | `Connect`, `Interrupted` | Yes, from the first missing byte |

@@ -21,8 +21,9 @@ pub(crate) async fn tunnel(
     port: u16,
 ) -> Result<TcpStream, FetchError> {
     if proxy.kind == ProxyKind::Https {
+        // Its own kind, so the words shown name the proxy (#596).
         return Err(failure(
-            CurlFailure::Refused,
+            CurlFailure::ProxyUnsupported,
             "SFTP can't go through an HTTPS proxy; choose an HTTP or SOCKS5 proxy in Settings, Proxy",
         ));
     }
