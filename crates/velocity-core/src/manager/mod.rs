@@ -52,6 +52,10 @@ struct Download {
     start_at: Option<DateTime>,
     /// The user cancelled it, and the engine hasn't confirmed yet: it never runs again (#339).
     cancelling: bool,
+    /// The engine was asked to pause its transfer and hasn't confirmed yet (#588): the worker may
+    /// still be writing, or finishing the file, and the engine refuses a resume until it has
+    /// stopped. Counts only while the engine has the transfer.
+    pausing: bool,
     /// Its category changed while it ran (#366): it was paused, and moves to the category's
     /// folder and carries on once the engine has stopped it.
     move_when_paused: bool,
@@ -265,12 +269,13 @@ impl Download {
             }
     }
 
-    /// It may take a slot: not paused, not cancelled, not finished, not waiting for the network
-    /// (#318), and its own start time reached at local time `local`, or else not waiting for the
-    /// schedule (#350).
+    /// It may take a slot: not paused, not cancelled, not still being paused by the engine
+    /// (#588), not finished, not waiting for the network (#318), and its own start time reached at
+    /// local time `local`, or else not waiting for the schedule (#350).
     fn may_run(&self, window_open: bool, local: Option<DateTime>) -> bool {
         !self.paused
             && !self.cancelling
+            && !(self.pausing && self.transfer().is_some())
             && !self.record.status.is_terminal()
             && self.record.status != DownloadStatus::WaitingForNetwork
             && match self.start_at {
@@ -442,6 +447,7 @@ impl Manager {
                 && (options.scheduled || self.settings.schedule.enabled),
             start_at: options.start_at,
             cancelling: false,
+            pausing: false,
             move_when_paused: false,
             saved_at_ms: None,
             needs_login: false,
@@ -711,7 +717,10 @@ impl Manager {
             if d.running {
                 // Its status comes from the engine's event.
                 let paused = match (d.transfer(), d.torrent()) {
-                    (Some(transfer), _) => self.engine.pause(transfer),
+                    // Until the engine reports it stopped, the queue mustn't resume it (#588).
+                    (Some(transfer), _) => self.engine.pause(transfer).inspect(|()| {
+                        d.pausing = true;
+                    }),
                     (None, Some(torrent)) => self.torrents.pause(torrent),
                     (None, None) => Ok(()),
                 };
@@ -1028,11 +1037,16 @@ impl Manager {
         self.flush();
     }
 
-    /// Pauses the download in whichever engine has it.
+    /// Pauses the download in whichever engine has it. A transfer counts as pausing until the
+    /// engine reports it stopped (#588).
     fn pause_in_engine(&mut self, id: &str) -> Result<(), ErrorCode> {
         let d = &self.downloads[id];
         match (d.transfer(), d.torrent()) {
-            (Some(transfer), _) => self.engine.pause(transfer),
+            (Some(transfer), _) => {
+                self.engine.pause(transfer)?;
+                self.downloads.get_mut(id).expect("known").pausing = true;
+                Ok(())
+            }
             (None, Some(torrent)) => self.torrents.pause(torrent),
             (None, None) => Ok(()),
         }
@@ -1172,6 +1186,10 @@ impl Manager {
                 if record.status == DownloadStatus::Completed && record.completed_at_ms.is_none() {
                     record.completed_at_ms = Some(now_ms);
                     self.just_completed.push(app_id.clone());
+                }
+                // The engine has stopped it: the queue may resume it (#588).
+                if status == DownloadStatus::Paused || status.is_terminal() {
+                    download.pausing = false;
                 }
                 if record.status.is_terminal() {
                     download.running = false;

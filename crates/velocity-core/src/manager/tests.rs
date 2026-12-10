@@ -137,6 +137,50 @@ fn a_cancel_the_engine_has_not_confirmed_is_never_started_again_or_failed() {
     assert_eq!(control.log().iter().filter(|c| *c == "add").count(), 2);
 }
 
+/// Regression (#588, field campaign F04): paused and resumed at once, near the end. The engine
+/// was still stopping the transfer and refused the resume, and the download failed for good,
+/// "That action isn't possible in the download's current state.", though its file was complete.
+#[test]
+fn a_resume_before_the_engine_has_paused_waits_for_it_and_never_fails() {
+    let (mut m, control, id) = setup();
+    control.progress(TransferId(1), 4000, Some(4096));
+    m.pump(T0);
+    control.defer_pauses();
+    m.pause(&id).unwrap();
+    m.resume(&id).unwrap();
+    m.pump(T0);
+    assert_ne!(status(&m, &id), DownloadStatus::Failed);
+    assert_eq!(m.get(&id).unwrap().error, None);
+    assert_eq!(
+        control.log(),
+        ["add", "pause 1"],
+        "no resume while it stops"
+    );
+    // The worker stops: the queue then resumes it from where it is.
+    control.confirm_pause(TransferId(1));
+    m.pump(T0);
+    assert_eq!(control.log(), ["add", "pause 1", "resume 1"]);
+    assert_eq!(status(&m, &id), DownloadStatus::Queued);
+    assert_eq!(m.get(&id).unwrap().error, None);
+}
+
+/// #588: the worker finished the file before it saw the pause. The download completes.
+#[test]
+fn a_download_that_finishes_while_the_engine_pauses_it_completes() {
+    let (mut m, control, id) = setup();
+    control.progress(TransferId(1), 4000, Some(4096));
+    m.pump(T0);
+    control.defer_pauses();
+    m.pause(&id).unwrap();
+    m.resume(&id).unwrap();
+    m.pump(T0);
+    control.complete(TransferId(1));
+    m.pump(T0);
+    assert_eq!(status(&m, &id), DownloadStatus::Completed);
+    assert_eq!(m.get(&id).unwrap().error, None);
+    assert_eq!(control.log(), ["add", "pause 1"]);
+}
+
 /// The user's action wins (#59): a running status the engine sent before it stopped the
 /// transfer doesn't show a paused or cancelled download running again.
 #[test]
