@@ -95,7 +95,7 @@ Cancelling the fetch, or dropping it, ends the task at its next step.
 | What happened | Kind | Retried |
 |---|---|---|
 | The host key is unknown, or changed | Permanent, with `hostKey` | No |
-| The login was refused, or there's no user name | `AccessDenied` | No |
-| The private key can't be opened (a wrong passphrase, for example) | `AccessDenied` | No |
+| The login was refused, or there's no user name | `LoginDenied`: the login window opens (#249) | No |
+| The private key can't be opened (a wrong passphrase, or a file that isn't a private key) | `KeyUnreadable`: "The SSH key couldn't be opened. Check the key passphrase, and that the file is a private key.", and the login window opens (#592). The server never saw the key, so it isn't reported as a refused login | No |
 | No such file | `NotFound` | No |
 | The connection was refused, or broke part way | `Connect`, `Interrupted` | Yes, from the first missing byte |

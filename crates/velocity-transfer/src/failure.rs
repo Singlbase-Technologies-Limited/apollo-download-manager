@@ -293,7 +293,7 @@ fn marked(kind: CurlFailure, error: TransferError) -> TransferError {
 /// waiting would never end. A connection the server refused isn't (#587): the server was reached,
 /// so the network works. Those get the engine's retries and then a plain failure. Nor is a
 /// connection cut after it was made, as the engine's own retries ride that out (#317). A refused
-/// login, when the server refused it (#249).
+/// login, when the server refused it (#249), or the key couldn't be opened (#592).
 fn marked_with(
     kind: CurlFailure,
     error: TransferError,
@@ -302,8 +302,9 @@ fn marked_with(
     match kind {
         CurlFailure::NoNetwork | CurlFailure::Timeout => error.with_no_network(),
         CurlFailure::Resolve if !route_out().unwrap_or(false) => error.with_no_network(),
-        // The server refused the login: the app asks for another (#249).
-        CurlFailure::LoginDenied => error.with_login_required(),
+        // The server refused the login: the app asks for another (#249). So does a key that
+        // couldn't be opened, to type its passphrase again (#592).
+        CurlFailure::LoginDenied | CurlFailure::KeyUnreadable => error.with_login_required(),
         _ => error,
     }
 }
@@ -364,6 +365,12 @@ fn curl_failure(kind: CurlFailure) -> (FailureClass, &'static str) {
         CurlFailure::LoginDenied => (
             Permanent,
             "The server refused the login. Check the user name and password.",
+        ),
+        // Opened on this computer, before the server saw anything (#592).
+        CurlFailure::KeyUnreadable => (
+            Permanent,
+            "The SSH key couldn't be opened. Check the key passphrase, and that the file is a \
+             private key.",
         ),
         CurlFailure::AccessDenied => (
             Permanent,
@@ -677,6 +684,24 @@ mod tests {
                 "case {case}"
             );
         }
+    }
+
+    #[test]
+    fn a_key_that_cant_be_opened_asks_for_another_login_and_says_why() {
+        // #592: a wrong passphrase was reported as the server refusing the login, though the
+        // server never saw the key. The login window still opens, to type the passphrase again.
+        let e = fetch_failure(FetchError::Sftp {
+            kind: CurlFailure::KeyUnreadable,
+            message: "the private key couldn't be opened: SshKey: cryptographic error".to_owned(),
+        });
+        assert!(e.login_required);
+        assert_eq!(e.class, FailureClass::Permanent);
+        assert!(e.message.contains("passphrase"), "{}", e.message);
+        assert!(!e.message.contains("refused"), "{}", e.message);
+        assert_eq!(
+            e.detail.as_deref(),
+            Some("SFTP: the private key couldn't be opened: SshKey: cryptographic error")
+        );
     }
 
     #[test]

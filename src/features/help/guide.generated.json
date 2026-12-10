@@ -6103,7 +6103,7 @@
          },
          {
           "type": "text",
-          "text": " opens, says the server refused it, and asks for the user name and password (and, for SFTP, the key). "
+          "text": " opens, says why, and asks for the user name and password (and, for SFTP, the key). "
          },
          {
           "type": "strong",
@@ -6129,7 +6129,31 @@
          },
          {
           "type": "text",
-          "text": " leaves the download Failed. It opens for a refused login only (HTTP's 401, FTP's or SFTP's refused login), never when the server lets you in but not to the file, and never for the proxy's login, which is in Settings, Proxy."
+          "text": " leaves the download Failed. It opens for a refused login (HTTP's 401, FTP's or SFTP's refused login), and for an SSH key that couldn't be opened, such as one with a wrong passphrase, which it says instead. It never opens when the server lets you in but not to the file, nor for the proxy's login, which is in Settings, Proxy."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "type": "text",
+          "text": ""
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "The user name you typed,"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " in the Add dialog or the login window, is filled in when the window opens again, while Apollo Download Manager runs. It isn't saved: after a restart, or for a download sent from the browser, the field starts empty. The password and passphrase are never filled in."
          }
         ]
        }
@@ -6216,7 +6240,7 @@
     {
      "anchor": "logins-headers-and-keys",
      "heading": "Logins, headers and keys",
-     "text": "Passwords, custom header values (such as cookies or tokens) and SSH key passphrases are secrets. Apollo Download Manager never writes them to its database, its saved progress or its log. Remember this login in the system keychain, in the Add dialog and the login window, is off by default. Ticked, the download's login is kept in Windows Credential Manager or the Secret Service on Linux (GNOME Keyring, KWallet), and removing the download deletes it there. When the server refuses the login: the window Log in to download opens, says the server refused it, and asks for the user name and password (and, for SFTP, the key). Log in and retry tries again with them; Not now leaves the download Failed. It opens for a refused login only (HTTP's 401, FTP's or SFTP's refused login), never when the server lets you in but not to the file, and never for the proxy's login, which is in Settings, Proxy. After a restart: a download whose login was remembered carries on. Otherwise it comes back paused, as \"Needs its login\", and asks for it again when you resume it, as V1 did (Resume after a break). No keychain (for example a minimal Linux without a Secret Service): Apollo Download Manager says \"The system keychain isn't available, so the login wasn't saved.\" The download still works until Apollo Download Manager closes."
+     "text": "Passwords, custom header values (such as cookies or tokens) and SSH key passphrases are secrets. Apollo Download Manager never writes them to its database, its saved progress or its log. Remember this login in the system keychain, in the Add dialog and the login window, is off by default. Ticked, the download's login is kept in Windows Credential Manager or the Secret Service on Linux (GNOME Keyring, KWallet), and removing the download deletes it there. When the server refuses the login: the window Log in to download opens, says why, and asks for the user name and password (and, for SFTP, the key). Log in and retry tries again with them; Not now leaves the download Failed. It opens for a refused login (HTTP's 401, FTP's or SFTP's refused login), and for an SSH key that couldn't be opened, such as one with a wrong passphrase, which it says instead. It never opens when the server lets you in but not to the file, nor for the proxy's login, which is in Settings, Proxy. The user name you typed, in the Add dialog or the login window, is filled in when the window opens again, while Apollo Download Manager runs. It isn't saved: after a restart, or for a download sent from the browser, the field starts empty. The password and passphrase are never filled in. After a restart: a download whose login was remembered carries on. Otherwise it comes back paused, as \"Needs its login\", and asks for it again when you resume it, as V1 did (Resume after a break). No keychain (for example a minimal Linux without a Secret Service): Apollo Download Manager says \"The system keychain isn't available, so the login wasn't saved.\" The download still works until Apollo Download Manager closes."
     }
    ],
    "file": "files-and-logins.md"
@@ -13213,6 +13237,39 @@
        [
         {
          "type": "text",
+         "text": "\"The SSH key couldn't be opened. Check the key passphrase, and that the file is a private key.\""
+        }
+       ],
+       [
+        {
+         "type": "text",
+         "text": "The key's passphrase is wrong, or the file chosen isn't a private key. The server never saw the key"
+        }
+       ],
+       [
+        {
+         "type": "text",
+         "text": "The login window opens with the user name you typed: choose the key again, type its passphrase and choose "
+        },
+        {
+         "type": "strong",
+         "content": [
+          {
+           "type": "text",
+           "text": "Log in and retry"
+          }
+         ]
+        },
+        {
+         "type": "text",
+         "text": ""
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "type": "text",
          "text": "\"The server doesn't let this user read the file.\""
         }
        ],
@@ -14241,7 +14298,7 @@
     {
      "anchor": "logins-and-servers",
      "heading": "Logins and servers",
-     "text": "Message What it means What to do \"The server requires a user name and password.\" (HTTP 401), or \"The server refused the login. Check the user name and password.\" The server wants a login, or refused the one sent The login window opens on its own: enter the right login and choose Log in and retry. Without a login, FTP uses anonymous, which many servers refuse \"The server doesn't let this user read the file.\" You're logged in, but this user may not read the file Ask the server's owner for access; a new password won't help \"The server's identity isn't confirmed yet. …\" (SFTP) The first download from this SFTP server Check the fingerprint with the server's owner, then choose Trust and continue only if it matches (Add a download) \"The server's host key changed …\" (SFTP) The server shows another key than the one you trusted. A reinstalled server does this, and so does an attacker Ask the server's owner whether the key changed, and why. Apollo Download Manager never trusts a changed key: after checking, remove the old entry from the known_hosts file in Apollo Download Manager's data folder by hand \"The server can't encrypt the connection, and this download requires encryption.\" The FTP server doesn't offer FTPS. Nothing was sent Ask for an ftps:// or https:// link \"The proxy refused the connection. Check its user name and password in Settings, Proxy.\" The proxy refused its login, or refused to connect to that site Check the proxy's login, then retry. Ask the proxy's administrator whether it allows that site \"…SFTP can't go through an HTTPS proxy…\" or \"Torrents can't go through an HTTPS proxy.\" An HTTPS proxy is set, and SFTP and torrents can't use one Choose an HTTP or SOCKS5 proxy in Settings, Proxy \"Apollo Download Manager doesn't keep logins, custom headers or SSH keys after it closes. …\" The download had a login that wasn't remembered Resume it and enter the login again (Resume after a break) \"The system keychain couldn't be read, …\" The login was remembered, but the keychain didn't answer: on Linux, no Secret Service is running, or it is locked Unlock or start your keyring (GNOME Keyring, KWallet), then restart Apollo Download Manager; or resume and enter the login again \"The login wasn't remembered: The system keychain isn't available…\" This system has no keychain Apollo Download Manager can use The download works until Apollo Download Manager closes. Add it again later with the keyring running"
+     "text": "Message What it means What to do \"The server requires a user name and password.\" (HTTP 401), or \"The server refused the login. Check the user name and password.\" The server wants a login, or refused the one sent The login window opens on its own: enter the right login and choose Log in and retry. Without a login, FTP uses anonymous, which many servers refuse \"The SSH key couldn't be opened. Check the key passphrase, and that the file is a private key.\" The key's passphrase is wrong, or the file chosen isn't a private key. The server never saw the key The login window opens with the user name you typed: choose the key again, type its passphrase and choose Log in and retry \"The server doesn't let this user read the file.\" You're logged in, but this user may not read the file Ask the server's owner for access; a new password won't help \"The server's identity isn't confirmed yet. …\" (SFTP) The first download from this SFTP server Check the fingerprint with the server's owner, then choose Trust and continue only if it matches (Add a download) \"The server's host key changed …\" (SFTP) The server shows another key than the one you trusted. A reinstalled server does this, and so does an attacker Ask the server's owner whether the key changed, and why. Apollo Download Manager never trusts a changed key: after checking, remove the old entry from the known_hosts file in Apollo Download Manager's data folder by hand \"The server can't encrypt the connection, and this download requires encryption.\" The FTP server doesn't offer FTPS. Nothing was sent Ask for an ftps:// or https:// link \"The proxy refused the connection. Check its user name and password in Settings, Proxy.\" The proxy refused its login, or refused to connect to that site Check the proxy's login, then retry. Ask the proxy's administrator whether it allows that site \"…SFTP can't go through an HTTPS proxy…\" or \"Torrents can't go through an HTTPS proxy.\" An HTTPS proxy is set, and SFTP and torrents can't use one Choose an HTTP or SOCKS5 proxy in Settings, Proxy \"Apollo Download Manager doesn't keep logins, custom headers or SSH keys after it closes. …\" The download had a login that wasn't remembered Resume it and enter the login again (Resume after a break) \"The system keychain couldn't be read, …\" The login was remembered, but the keychain didn't answer: on Linux, no Secret Service is running, or it is locked Unlock or start your keyring (GNOME Keyring, KWallet), then restart Apollo Download Manager; or resume and enter the login again \"The login wasn't remembered: The system keychain isn't available…\" This system has no keychain Apollo Download Manager can use The download works until Apollo Download Manager closes. Add it again later with the keyring running"
     },
     {
      "anchor": "security-certificates",

@@ -334,9 +334,10 @@ async fn log_in(
         Some(key_file) => {
             let key =
                 load_secret_key(&key_file.path, key_file.passphrase.as_deref()).map_err(|e| {
-                    // A wrong passphrase, or another key: the login window asks again (#249).
+                    // A wrong passphrase, or a file that isn't a key: the server never saw it, and
+                    // the login window asks again (#249, #592).
                     failure(
-                        CurlFailure::LoginDenied,
+                        CurlFailure::KeyUnreadable,
                         format!("the private key couldn't be opened: {e}"),
                     )
                 })?;

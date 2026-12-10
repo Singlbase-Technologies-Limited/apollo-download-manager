@@ -49,7 +49,7 @@ beforeEach(() => {
     configurable: true,
     value: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
   });
-  useUiStore.setState({ view: 'all', categoryFilter: null, layout: { ...DEFAULT_LAYOUT }, addDialog: { open: false, prefill: null }, newLinkId: null });
+  useUiStore.setState({ view: 'all', categoryFilter: null, layout: { ...DEFAULT_LAYOUT }, addDialog: { open: false, prefill: null }, newLinkId: null, loginRequest: null, userNames: {} });
   useDownloadsStore.setState({ snapshot: null, error: null, ...INITIAL_LIST });
 });
 
@@ -428,13 +428,45 @@ describe('a refused login', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await act(() => emit('downloads-snapshot', withDownloads([refused])));
     const dialog = await screen.findByRole('dialog', { name: 'Log in to download' });
-    expect(dialog.textContent).toContain('The server refused the login');
+    // The download's own reason (#592), here the 401's.
+    expect(within(dialog).getByRole('status').textContent).toBe('The server requires a user name and password.');
     await user.type(within(dialog).getByLabelText('User name'), 'alice');
     await user.type(within(dialog).getByLabelText('Password'), 'right');
     await user.click(within(dialog).getByRole('button', { name: 'Log in and retry' }));
     await waitFor(() => { expect(callsOf(state, 'retry_downloads')).toHaveLength(1); });
     expect(callsOf(state, 'set_download_login')[0]?.args).toMatchObject({ id: 'r', login: { credentials: { userName: 'alice', password: 'right' } } });
     expect(callsOf(state, 'remember_login')).toHaveLength(0);
+  });
+
+  // #592: a wrong key passphrase said the server refused the login, though the server never saw the key.
+  it('says why the login failed, as the download does', async () => {
+    const keyError = { ...refusedError, httpStatus: null, message: 'The SSH key couldn’t be opened. Check the key passphrase, and that the file is a private key.' };
+    const sftp = { ...running, kind: 'sftp' as const };
+    installFakeBackend({ snapshot: withDownloads([sftp]) });
+    renderApp();
+    await rowFor('private.zip');
+    await act(() => emit('downloads-snapshot', withDownloads([{ ...sftp, status: 'failed' as const, error: keyError }])));
+    const dialog = await screen.findByRole('dialog', { name: 'Log in to download' });
+    expect(within(dialog).getByRole('status').textContent).toContain('The SSH key couldn’t be opened. Check the key passphrase');
+    expect(dialog.textContent).not.toContain('refused the login');
+  });
+
+  // #592 (PO decision: in memory only): the window opens again with the user name typed before.
+  it('keeps the user name typed when the login is refused again', async () => {
+    const user = userEvent.setup();
+    installFakeBackend({ snapshot: withDownloads([running]) });
+    renderApp();
+    await rowFor('private.zip');
+    await act(() => emit('downloads-snapshot', withDownloads([refused])));
+    let dialog = await screen.findByRole('dialog', { name: 'Log in to download' });
+    await user.type(within(dialog).getByLabelText('User name'), 'alice');
+    await user.click(within(dialog).getByRole('button', { name: 'Log in and retry' }));
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull(); });
+    await act(() => emit('downloads-snapshot', withDownloads([running])));
+    await act(() => emit('downloads-snapshot', withDownloads([refused])));
+    dialog = await screen.findByRole('dialog', { name: 'Log in to download' });
+    expect(within(dialog).getByLabelText<HTMLInputElement>('User name').value).toBe('alice');
+    expect(within(dialog).getByLabelText<HTMLInputElement>('Password').value).toBe('');
   });
 
   it('remembers the login only when asked', async () => {

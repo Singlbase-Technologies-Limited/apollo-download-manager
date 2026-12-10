@@ -64,7 +64,7 @@ export const TransferErrorSchema = z.strictObject({
   noNetwork: z.boolean(),
   /** The technical text behind `message`, shown only behind "Technical details" (#252). */
   detail: z.string().nullable(),
-  /** The server refused the login: the window asks for another (#249). */
+  /** The server refused the login (#249), or the SSH key couldn't be opened (#592): the window asks for another. */
   loginRequired: z.boolean(),
 });
 export type TransferError = z.infer<typeof TransferErrorSchema>;
