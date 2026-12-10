@@ -53,6 +53,14 @@ describe('background interception', () => {
     expect(f.sent[0]).toMatchObject({ v: 1, type: 'download.add', payload: { url: 'https://cdn.test/big.iso', referrer: 'https://site.test/', source: 'intercept', fileSize: 1 << 30 } });
   });
 
+  // #586 (PO decision): the link the user clicked, not the signed address it redirected to, which expires.
+  it('sends the link the user clicked, not the address it redirected to', async () => {
+    const bg = createBackground(f.api);
+    const redirected = item({ url: 'https://www.7-zip.org/a/7z2409-x64.exe', finalUrl: 'https://release-assets.githubusercontent.com/asset/1?sig=x', fileSize: 1_600_000 });
+    expect(await bg.onDownloadCreated(redirected)).toBe('handed-off');
+    expect(f.sent[0]).toMatchObject({ payload: { url: 'https://www.7-zip.org/a/7z2409-x64.exe' } });
+  });
+
   it('lets the browser continue when the desktop app is unavailable', async () => {
     f = fakeApi(notRunning);
     const bg = createBackground(f.api);

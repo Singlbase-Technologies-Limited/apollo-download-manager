@@ -23,6 +23,22 @@ describe('interception rules', () => {
     expect(decide({ url: 'https://cdn.test/get?id=5', mime: 'text/html' }, s(), 'me').intercept).toBe(false);
   });
 
+  // #586: every GitHub release link redirects to a signed CDN address with no name in it, and the browser has no
+  // name and only a generic type when the download starts. The link the user clicked names the file.
+  it('judges a link that redirects to a CDN by the name in the link the user clicked', () => {
+    const release = {
+      url: 'https://www.7-zip.org/a/7z2409-x64.exe',
+      finalUrl: 'https://release-assets.githubusercontent.com/github-production-release-asset/466446150/1d9b2c3e?sp=r&sv=2018-11-09&sig=x',
+      filename: '',
+      mime: 'application/octet-stream',
+      fileSize: 1_600_000,
+    };
+    expect(candidateName(release)).toBe('7z2409-x64.exe');
+    expect(decide(release, s(), 'me')).toEqual({ intercept: true });
+    // A name in the final address still wins over the link's, as the browser saves it under that name.
+    expect(candidateName({ url: 'https://site.test/download?id=5', finalUrl: 'https://cdn.test/files/tool.zip' })).toBe('tool.zip');
+  });
+
   it('intercepts large files by size when the type is unknown', () => {
     expect(decide({ url: 'https://cdn.test/blob', fileSize: 25 * 1024 * 1024 }, s(), 'me').intercept).toBe(true);
     expect(decide({ url: 'https://cdn.test/blob', fileSize: 5 * 1024 * 1024 }, s(), 'me').intercept).toBe(false);
