@@ -14,7 +14,7 @@ After a crash, a forced quit or a power cut, the downloads come back when Apollo
 
 ## When the network drops
 
-A download that fails because there is no network, or because the server's name doesn't resolve, shows **Waiting for network**. It keeps what it has, takes no place among the downloads running at once, and starts again by itself when the network comes back, however long that takes. It's listed under Queued.
+A download that fails because there is no network shows **Waiting for network**. That includes a server name that can't be looked up while this computer has no way out to the internet; with the internet working, a name that doesn't exist fails instead, after a few tries, so you can fix the link. It keeps what it has, takes no place among the downloads running at once, and starts again by itself when the network comes back, however long that takes. It's listed under Queued.
 
 - **Retry** starts it now; **Cancel** stops it.
 - **Restart downloads when the network is back** (Settings, Queue and performance) turns this off: the download then shows Failed, and you retry it.
