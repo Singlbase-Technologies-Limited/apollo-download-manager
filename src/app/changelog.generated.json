@@ -1,6 +1,125 @@
 {
  "versions": [
   {
+   "version": "0.3.2",
+   "date": "2026-12-10",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "type": "text",
+       "text": "Two fixes found while field testing 0.3.1. Install it over 0.3.1: your downloads, settings and history are kept."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "id": "fixes",
+     "content": [
+      {
+       "type": "text",
+       "text": "Fixes"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "type": "text",
+          "text": ""
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "An expired GitHub link"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " no longer leaves the app with an empty list and \"Something went wrong\" on every start. GitHub answers an expired release link with status 618, which the app couldn't read; it now says the link expired, so "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Use a new link…"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " can continue the download (#574)."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "type": "text",
+          "text": ""
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "A torrent that seeds after it completes"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " stays in the list, in "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Seeding"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " and "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "All Downloads"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": ", so you can see its upload and stop it. Before, it disappeared until seeding ended (#578)."
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
    "version": "0.3.1",
    "date": "2026-12-09",
    "blocks": [
@@ -16,7 +135,7 @@
     {
      "type": "heading",
      "level": 3,
-     "id": "fixes",
+     "id": "fixes-1",
      "content": [
       {
        "type": "text",
@@ -1831,7 +1950,7 @@
     {
      "type": "heading",
      "level": 3,
-     "id": "fixes-1",
+     "id": "fixes-2",
      "content": [
       {
        "type": "text",

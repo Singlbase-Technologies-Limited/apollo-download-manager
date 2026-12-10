@@ -2,6 +2,15 @@
 
 What changed in each version of Apollo Download Manager, which had an earlier name until 0.2.0. Versions follow [Semantic Versioning](https://semver.org/); while V2 is below 1.0.0, a minor version may change things that break. How sections are drafted from the merged pull requests, and edited into release notes, is in [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## 0.3.2 - 2026-12-10
+
+Two fixes found while field testing 0.3.1. Install it over 0.3.1: your downloads, settings and history are kept.
+
+### Fixes
+
+- **An expired GitHub link** no longer leaves the app with an empty list and "Something went wrong" on every start. GitHub answers an expired release link with status 618, which the app couldn't read; it now says the link expired, so **Use a new link…** can continue the download (#574).
+- **A torrent that seeds after it completes** stays in the list, in **Seeding** and **All Downloads**, so you can see its upload and stop it. Before, it disappeared until seeding ended (#578).
+
 ## 0.3.1 - 2026-12-09
 
 Two fixes found while field testing 0.3.0. Install it over 0.3.0: your downloads, settings and history are kept.
