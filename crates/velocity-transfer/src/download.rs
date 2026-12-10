@@ -2297,8 +2297,15 @@ fn fetch_ranges(
             .count() as u32;
         // A failure worth retrying frees its connection for a wait; otherwise the download fails.
         // A server that throttled and now refuses the connection is given minutes (#247).
+        // A throttle while other requests are being served lowers the connections to those, and
+        // the refused bytes go to them, without a wait that would hold their place (#590).
         let mut retry_later =
             |t: TransferError, retry_after: Option<Duration>, written: u64, refused: bool| {
+                if t.class == FailureClass::Throttled && !refused && serving > 0 {
+                    throttled_to = retry::after_throttling(connections, serving);
+                    control.throttled_to.store(throttled_to, Ordering::Release);
+                    return;
+                }
                 let (t, retry_after) = if refused {
                     (refused_failure(), Some(retrier.refused_wait(written)))
                 } else {
