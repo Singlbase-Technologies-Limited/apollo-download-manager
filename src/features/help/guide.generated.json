@@ -12816,7 +12816,7 @@
        [
         {
          "type": "text",
-         "text": "Nothing: Apollo Download Manager waits as long as the server asks, up to 10 minutes, and uses fewer connections with that server until it quits. If it still fails, try again later"
+         "text": "Nothing: Apollo Download Manager uses fewer connections with that server until it quits. When some of the download's connections still work, it carries on with those; otherwise it waits as long as the server asks, up to 10 minutes. If it still fails, try again later"
         }
        ]
       ],
@@ -14231,7 +14231,7 @@
     {
      "anchor": "waiting-and-retrying",
      "heading": "Waiting and retrying",
-     "text": "Message or status What it means What to do Retrying, with \"Trying again (2 of 5).\" A request failed, for the reason shown, and is tried again after a wait. A start gives up after 5 tries Nothing. If the server can't be reached at all, the download fails after those tries: check the link and your connection, then Retry Retrying, with \"Retrying automatically (1 of 2).\" The download failed in a way worth retrying, and waits before starting again Nothing. If it ends as Failed, the message says why No data received No data has come from the server for 15 seconds Nothing at first: after 30 seconds the connection is reset and tried again. If it keeps happening, check your network connection \"The server is rate limiting requests. …\" (HTTP 429) or \"The server is temporarily unavailable or overloaded.\" (HTTP 503) The server asked for fewer requests Nothing: Apollo Download Manager waits as long as the server asks, up to 10 minutes, and uses fewer connections with that server until it quits. If it still fails, try again later \"The file changed on the server during download, twice: …\" The file on the server was replaced while it downloaded, and again after the download started over Retry later, when the site has finished updating the file"
+     "text": "Message or status What it means What to do Retrying, with \"Trying again (2 of 5).\" A request failed, for the reason shown, and is tried again after a wait. A start gives up after 5 tries Nothing. If the server can't be reached at all, the download fails after those tries: check the link and your connection, then Retry Retrying, with \"Retrying automatically (1 of 2).\" The download failed in a way worth retrying, and waits before starting again Nothing. If it ends as Failed, the message says why No data received No data has come from the server for 15 seconds Nothing at first: after 30 seconds the connection is reset and tried again. If it keeps happening, check your network connection \"The server is rate limiting requests. …\" (HTTP 429) or \"The server is temporarily unavailable or overloaded.\" (HTTP 503) The server asked for fewer requests Nothing: Apollo Download Manager uses fewer connections with that server until it quits. When some of the download's connections still work, it carries on with those; otherwise it waits as long as the server asks, up to 10 minutes. If it still fails, try again later \"The file changed on the server during download, twice: …\" The file on the server was replaced while it downloaded, and again after the download started over Retry later, when the site has finished updating the file"
     },
     {
      "anchor": "links-and-servers",

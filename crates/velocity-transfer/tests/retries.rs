@@ -171,6 +171,37 @@ fn a_server_that_rate_limits_extra_requests_gets_no_new_ones_until_its_wait_is_o
 }
 
 #[test]
+fn a_429_on_one_connection_leaves_the_rest_to_the_connection_that_works() {
+    // #590 (campaign F06): a second connection was refused with 429 and `Retry-After`; the
+    // download then stood still for the whole wait once the first connection's request ended,
+    // though that connection worked. The refused request's bytes go to the one that works.
+    let (s, data) = serve(ServerOptions {
+        limit_answering: Some(AnsweringLimit {
+            max: 1,
+            status: 429,
+            retry_after: Some("30".into()),
+        }),
+        throttle_bytes_per_sec: Some(1_000_000),
+        ..ServerOptions::default()
+    });
+    let dir = Dir::new("one-429");
+    let dest = dir.file("out.bin");
+    let started = Instant::now();
+    run(&s.url("f.bin"), &dest, OPTIONS, &Control::default())
+        .expect("the download finishes on the connection the server allows");
+    assert!(std::fs::read(&dest).unwrap() == data);
+    assert!(
+        !s.counters().limited.is_empty(),
+        "the server did refuse one"
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(15),
+        "no wait for the refused connection: {:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
 fn a_reset_storm_backs_off_within_its_bounds_and_recovers() {
     let (s, data) = serve(ServerOptions {
         drop_first: 3,
