@@ -15,7 +15,7 @@ Linked into V2's programs. The rules for each are in docs/LICENSING.md.
 | openssl | 3.5.9 | Apache-2.0 | Apache-2.0 | https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz |
 | zlib | 1.4 | Zlib | Zlib | https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.xz |
 
-## Rust crates (577)
+## Rust crates (576)
 
 In the app, the transfer engine, the torrent helper and the browser's native host, on every target platform.
 
@@ -95,7 +95,7 @@ In the app, the transfer engine, the torrent helper and the browser's native hos
 | crc32fast | 1.5.3 | MIT OR Apache-2.0 | MIT | https://github.com/srijs/rust-crc32fast |
 | crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 | MIT | https://github.com/crossbeam-rs/crossbeam |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | MIT | https://github.com/crossbeam-rs/crossbeam |
-| crypto-bigint | 0.7.7 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/crypto-bigint |
+| crypto-bigint | 0.7.12 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/crypto-bigint |
 | crypto-common | 0.1.7 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/traits |
 | crypto-common | 0.2.2 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/traits |
 | crypto-primes | 0.7.2 | Apache-2.0 OR MIT | MIT | https://github.com/entropyxyz/crypto-primes |
@@ -103,7 +103,7 @@ In the app, the transfer engine, the torrent helper and the browser's native hos
 | cssparser-macros | 0.7.1 | MPL-2.0 | MPL-2.0 | https://github.com/servo/rust-cssparser |
 | ctor | 1.0.13 | Apache-2.0 OR MIT | MIT | https://github.com/mmastrac/linktime |
 | ctr | 0.10.1 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/block-modes |
-| ctutils | 0.4.5 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/utils |
+| ctutils | 0.4.9 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/utils |
 | curl | 0.4.51 | MIT | MIT | https://github.com/sagebind/curl-rust |
 | curl-sys | 0.4.91+curl-8.22.0 | MIT | MIT | https://github.com/sagebind/curl-rust |
 | curve25519-dalek | 5.1.0 | BSD-3-Clause | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek |
@@ -135,10 +135,10 @@ In the app, the transfer engine, the torrent helper and the browser's native hos
 | dtoa-short | 0.3.5 | MPL-2.0 | MPL-2.0 | https://github.com/upsuper/dtoa-short |
 | dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 | Apache-2.0 | https://gitlab.com/kornelski/dunce |
 | dyn-clone | 1.0.20 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/dyn-clone |
-| ecdsa | 0.17.0 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/signatures |
+| ecdsa | 0.17.1 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/signatures |
 | ed25519 | 3.0.0 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/signatures |
 | ed25519-dalek | 3.0.0 | BSD-3-Clause | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/ed25519-dalek |
-| elliptic-curve | 0.14.2 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/traits |
+| elliptic-curve | 0.14.3 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/traits |
 | embed_plist | 1.2.2 | MIT OR Apache-2.0 | MIT | https://github.com/nvzqz/embed-plist-rs |
 | endi | 1.1.1 | MIT | MIT | https://github.com/zeenix/endi |
 | enum_dispatch | 0.3.13 | MIT OR Apache-2.0 | MIT | https://gitlab.com/antonok/enum_dispatch |
@@ -181,7 +181,6 @@ In the app, the transfer engine, the torrent helper and the browser's native hos
 | gdkx11 | 0.18.2 | MIT | MIT | https://github.com/gtk-rs/gtk3-rs |
 | gdkx11-sys | 0.18.2 | MIT | MIT | https://github.com/gtk-rs/gtk3-rs |
 | generic-array | 0.14.7 | MIT | MIT | https://github.com/fizyk20/generic-array.git |
-| generic-array | 1.4.5 | MIT | MIT | https://github.com/fizyk20/generic-array.git |
 | getrandom | 0.2.17 | MIT OR Apache-2.0 | MIT | https://github.com/rust-random/getrandom |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 | MIT | https://github.com/rust-random/getrandom |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 | MIT | https://github.com/rust-random/getrandom |
@@ -281,8 +280,8 @@ In the app, the transfer engine, the torrent helper and the browser's native hos
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | MIT | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | MIT | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide |
 | mio | 1.2.4 | MIT | MIT | https://github.com/tokio-rs/mio |
-| ml-kem | 0.3.3 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/KEMs |
-| module-lattice | 0.2.3 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/KEMs |
+| ml-kem | 0.3.7 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/KEMs |
+| module-lattice | 0.2.6 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/KEMs |
 | muda | 0.20.0 | Apache-2.0 OR MIT | MIT | https://github.com/tauri-apps/muda |
 | ndk | 0.9.0 | MIT OR Apache-2.0 | MIT | https://github.com/rust-mobile/ndk |
 | ndk-context | 0.1.1 | MIT OR Apache-2.0 | MIT | https://github.com/rust-windowing/android-ndk-rs |
@@ -322,7 +321,7 @@ In the app, the transfer engine, the torrent helper and the browser's native hos
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 | MIT | https://github.com/danieldg/ordered-stream |
 | p256 | 0.14.0 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/elliptic-curves |
 | p384 | 0.14.0 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/elliptic-curves |
-| p521 | 0.14.0 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/elliptic-curves |
+| p521 | 0.14.1 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/elliptic-curves |
 | pageant | 0.2.5 | Apache-2.0 | Apache-2.0 | https://github.com/warp-tech/russh |
 | pango | 0.18.3 | MIT | MIT | https://github.com/gtk-rs/gtk-rs-core |
 | pango-sys | 0.18.0 | MIT | MIT | https://github.com/gtk-rs/gtk-rs-core |
@@ -338,7 +337,7 @@ In the app, the transfer engine, the torrent helper and the browser's native hos
 | phf_shared | 0.13.1 | MIT | MIT | https://github.com/rust-phf/rust-phf |
 | pin-project-lite | 0.2.17 | Apache-2.0 OR MIT | MIT | https://github.com/taiki-e/pin-project-lite |
 | piper | 0.2.5 | MIT OR Apache-2.0 | MIT | https://github.com/smol-rs/piper |
-| pkcs1 | 0.8.0-rc.4 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats |
+| pkcs1 | 0.8.0 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats |
 | pkcs5 | 0.8.1 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats |
 | pkcs8 | 0.11.0 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats |
 | plist | 1.10.3 | MIT | MIT | https://github.com/ebarnard/rust-plist/ |
@@ -379,13 +378,13 @@ In the app, the transfer engine, the torrent helper and the browser's native hos
 | rfc6979 | 0.6.0 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/signatures |
 | rfd | 0.16.1 | MIT | MIT | https://github.com/PolyMeilex/rfd |
 | ring | 0.17.14 | Apache-2.0 AND ISC | Apache-2.0 AND ISC | https://github.com/briansmith/ring |
-| rsa | 0.10.0-rc.18 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/RSA |
+| rsa | 0.10.0 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/RSA |
 | rsqlite-vfs | 0.1.1 | MIT | MIT | https://crates.io/crates/rsqlite-vfs/0.1.1 |
 | rusqlite | 0.41.1 | MIT | MIT | https://github.com/rusqlite/rusqlite |
-| russh | 0.65.1 | Apache-2.0 | Apache-2.0 | https://github.com/warp-tech/russh |
-| russh-cryptovec | 0.62.0 | Apache-2.0 | Apache-2.0 | https://github.com/warp-tech/russh |
+| russh | 0.66.1 | Apache-2.0 | Apache-2.0 | https://github.com/warp-tech/russh |
+| russh-cryptovec | 0.66.0 | Apache-2.0 | Apache-2.0 | https://github.com/warp-tech/russh |
 | russh-sftp | 3.0.1 | Apache-2.0 | Apache-2.0 | https://github.com/AspectUnk/russh-sftp |
-| russh-util | 0.52.0 | Apache-2.0 | Apache-2.0 | https://github.com/warp-tech/russh |
+| russh-util | 0.66.0 | Apache-2.0 | Apache-2.0 | https://github.com/warp-tech/russh |
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT | MIT | https://github.com/rust-lang/rustc-hash |
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | MIT | https://github.com/bytecodealliance/rustix |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/rustversion |
@@ -436,9 +435,9 @@ In the app, the transfer engine, the torrent helper and the browser's native hos
 | spki | 0.8.1 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/formats |
 | sponge-cursor | 0.1.0 | MIT OR Apache-2.0 | MIT | https://github.com/RustCrypto/utils |
 | sqlite-wasm-rs | 0.5.5 | MIT | MIT | https://github.com/Spxg/sqlite-wasm-rs |
-| ssh-cipher | 0.3.0 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/SSH |
-| ssh-encoding | 0.3.0 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/SSH |
-| ssh-key | 0.7.0-rc.11 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/SSH |
+| ssh-cipher | 0.4.0-rc.0 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/SSH |
+| ssh-encoding | 0.4.0-rc.2 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/SSH |
+| ssh-key | 0.7.0-rc.13 | Apache-2.0 OR MIT | MIT | https://github.com/RustCrypto/SSH |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | MIT | https://github.com/storyyeller/stable_deref_trait |
 | string_cache | 0.9.0 | MIT OR Apache-2.0 | MIT | https://github.com/servo/string-cache |
 | strsim | 0.11.1 | MIT | MIT | https://github.com/rapidfuzz/strsim-rs |
@@ -883,7 +882,7 @@ SOFTWARE.
 
 ### 6. MIT, MIT AND Unicode-3.0
 
-Used by: adler2 2.0.1, anyhow 1.0.104, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.4.2, async-process 2.5.0, async-recursion 1.2.0, async-signal 0.2.14, async-task 4.7.1, async-trait 0.1.92, atk 0.18.2, atk-sys 0.18.2, atomic-waker 1.1.2, blocking 1.7.0, cairo-rs 0.18.5, cairo-sys-rs 0.18.2, camino 1.2.6, cargo-platform 0.1.9, cargo_metadata 0.19.2, concurrent-queue 2.5.0, ctor 1.0.13, curve25519-dalek-derive 0.1.1, cxx 1.0.205, cxxbridge-macro 1.0.205, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, endi 1.1.1, erased-serde 0.4.10, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, futures-lite 2.6.1, gdk 0.18.2, gdk-pixbuf 0.18.5, gdk-pixbuf-sys 0.18.0, gdk-sys 0.18.2, gdkwayland-sys 0.18.2, gdkx11 0.18.2, gdkx11-sys 0.18.2, gio 0.18.4, gio-sys 0.18.1, glib 0.18.5, glib-macros 0.18.5, glib-sys 0.18.1, gobject-sys 0.18.0, group 0.14.0, gtk 0.18.2, gtk-sys 0.18.2, gtk3-macros 0.18.2, hermit-abi 0.5.3, itoa 1.0.18, lazy_static 1.5.1, link-cplusplus 1.0.12, linux-raw-sys 0.12.1, num_enum 0.7.6, num_enum_derive 0.7.6, once_cell 1.21.4, ordered-stream 0.2.0, pango 0.18.3, pango-sys 0.18.0, parking 2.2.1, pin-project-lite 0.2.17, piper 0.2.5, polling 3.11.0, portable-atomic 1.15.0, portable-atomic-util 0.2.8, proc-macro-crate 1.3.1, proc-macro-crate 2.0.2, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rsa 0.10.0-rc.18, rustc-hash 2.1.3, rustix 1.1.6, rustversion 1.0.23, semver 1.0.28, serde 1.0.229, serde-untagged 0.1.9, serde_bytes 0.11.19, serde_core 1.0.229, serde_derive 1.0.229, serde_derive_internals 0.29.1, serde_json 1.0.157, serde_repr 0.1.21, servo_arc 0.4.3, siphasher 1.0.4, syn 1.0.109, syn 2.0.119, syn 3.0.9, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, typeid 1.0.3, unicode-ident 1.0.27, wasi 0.11.1+wasi-snapshot-preview1, wasip2 1.0.4+wasi-0.2.12, wasm-streams 0.5.0, winnow 0.5.40, winnow 1.0.4, wit-bindgen 0.57.1, x11 2.21.0, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.2.0.
+Used by: adler2 2.0.1, anyhow 1.0.104, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.4.2, async-process 2.5.0, async-recursion 1.2.0, async-signal 0.2.14, async-task 4.7.1, async-trait 0.1.92, atk 0.18.2, atk-sys 0.18.2, atomic-waker 1.1.2, blocking 1.7.0, cairo-rs 0.18.5, cairo-sys-rs 0.18.2, camino 1.2.6, cargo-platform 0.1.9, cargo_metadata 0.19.2, concurrent-queue 2.5.0, ctor 1.0.13, curve25519-dalek-derive 0.1.1, cxx 1.0.205, cxxbridge-macro 1.0.205, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, endi 1.1.1, erased-serde 0.4.10, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, futures-lite 2.6.1, gdk 0.18.2, gdk-pixbuf 0.18.5, gdk-pixbuf-sys 0.18.0, gdk-sys 0.18.2, gdkwayland-sys 0.18.2, gdkx11 0.18.2, gdkx11-sys 0.18.2, gio 0.18.4, gio-sys 0.18.1, glib 0.18.5, glib-macros 0.18.5, glib-sys 0.18.1, gobject-sys 0.18.0, group 0.14.0, gtk 0.18.2, gtk-sys 0.18.2, gtk3-macros 0.18.2, hermit-abi 0.5.3, itoa 1.0.18, lazy_static 1.5.1, link-cplusplus 1.0.12, linux-raw-sys 0.12.1, num_enum 0.7.6, num_enum_derive 0.7.6, once_cell 1.21.4, ordered-stream 0.2.0, pango 0.18.3, pango-sys 0.18.0, parking 2.2.1, pin-project-lite 0.2.17, piper 0.2.5, polling 3.11.0, portable-atomic 1.15.0, portable-atomic-util 0.2.8, proc-macro-crate 1.3.1, proc-macro-crate 2.0.2, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rsa 0.10.0, rustc-hash 2.1.3, rustix 1.1.6, rustversion 1.0.23, semver 1.0.28, serde 1.0.229, serde-untagged 0.1.9, serde_bytes 0.11.19, serde_core 1.0.229, serde_derive 1.0.229, serde_derive_internals 0.29.1, serde_json 1.0.157, serde_repr 0.1.21, servo_arc 0.4.3, siphasher 1.0.4, syn 1.0.109, syn 2.0.119, syn 3.0.9, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, typeid 1.0.3, unicode-ident 1.0.27, wasi 0.11.1+wasi-snapshot-preview1, wasip2 1.0.4+wasi-0.2.12, wasm-streams 0.5.0, winnow 0.5.40, winnow 1.0.4, wit-bindgen 0.57.1, x11 2.21.0, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.2.0.
 
 ````text
 Permission is hereby granted, free of charge, to any
@@ -1127,7 +1126,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### 15. MIT
 
-Used by: argon2 0.6.0, crypto-bigint 0.7.7, pkcs5 0.8.1, scrypt 0.12.0, sec1 0.8.1, spki 0.8.1, ssh-encoding 0.3.0, ssh-key 0.7.0-rc.11.
+Used by: argon2 0.6.0, crypto-bigint 0.7.12, pkcs1 0.8.0, pkcs5 0.8.1, scrypt 0.12.0, sec1 0.8.1, spki 0.8.1, ssh-encoding 0.4.0-rc.2, ssh-key 0.7.0-rc.13.
 
 ````text
 Copyright (c) 2021-2026 The RustCrypto Project Developers
@@ -2955,7 +2954,7 @@ copied, modified, or distributed except according to those terms.
 
 ### 50. MIT
 
-Used by: cpubits 0.1.1, ssh-cipher 0.3.0.
+Used by: cpubits 0.1.1, ssh-cipher 0.4.0-rc.0.
 
 ````text
 Copyright (c) 2023-2026 The RustCrypto Project Developers
@@ -4139,7 +4138,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 ### 59. MIT
 
-Used by: ctutils 0.4.5.
+Used by: ctutils 0.4.9.
 
 ````text
 Copyright (c) 2025-2026 The RustCrypto Project Developers
@@ -4975,7 +4974,7 @@ express Statement of Purpose.
 
 ### 77. MIT
 
-Used by: ecdsa 0.17.0, ed25519 3.0.0, rfc6979 0.6.0, signature 3.0.0.
+Used by: ecdsa 0.17.1, ed25519 3.0.0, rfc6979 0.6.0, signature 3.0.0.
 
 ````text
 Copyright (c) 2018-2026 RustCrypto Developers
@@ -5042,7 +5041,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### 79. MIT
 
-Used by: elliptic-curve 0.14.2, p256 0.14.0, p521 0.14.0.
+Used by: elliptic-curve 0.14.3, p256 0.14.0, p521 0.14.1.
 
 ````text
 Copyright (c) 2020-2026 RustCrypto Developers
@@ -5621,7 +5620,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### 99. MIT
 
-Used by: generic-array 0.14.7, generic-array 1.4.5.
+Used by: generic-array 0.14.7.
 
 ````text
 The MIT License (MIT)
@@ -7371,7 +7370,7 @@ THE SOFTWARE.
 
 ### 151. MIT
 
-Used by: ml-kem 0.3.3, module-lattice 0.2.3, primefield 0.14.0.
+Used by: ml-kem 0.3.7, module-lattice 0.2.6, primefield 0.14.0.
 
 ````text
 Copyright (c) 2024-2026 RustCrypto Developers
@@ -8213,7 +8212,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### 163. MIT
 
-Used by: pem-rfc7468 1.0.0, pkcs1 0.8.0-rc.4.
+Used by: pem-rfc7468 1.0.0.
 
 ````text
 Copyright (c) 2021-2025 The RustCrypto Project Developers
@@ -11443,9 +11442,9 @@ SOFTWARE.
 These components ship no licence file. They are used under the standard text of their licence; each is named with the authors its package metadata gives:
 
 - pageant 0.2.5, by Eugene
-- russh 0.65.1, by Pierre-Étienne Meunier
-- russh-cryptovec 0.62.0, by Pierre-Étienne Meunier, Eugeny <e@ajenti.org
-- russh-util 0.52.0
+- russh 0.66.1, by Pierre-Étienne Meunier
+- russh-cryptovec 0.66.0, by Pierre-Étienne Meunier, Eugeny <e@ajenti.org
+- russh-util 0.66.0
 
 ````text
 Apache License
