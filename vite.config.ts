@@ -14,7 +14,8 @@ export default defineConfig({
     port: 1430,
     strictPort: true,
     host: host || false,
-    hmr: host ? { protocol: 'ws', host, port: 1431 } : undefined,
+    // Live reload's socket on another device (Vite 8: `server.ws`, which replaces `hmr`'s own protocol, host and port).
+    ws: host ? { protocol: 'ws', host, port: 1431 } : undefined,
     watch: { ignored: ['**/src-tauri/**', '**/crates/**', '**/target/**', '**/browser-extension/**'] },
   },
   envPrefix: ['VITE_', 'TAURI_ENV_*'],
