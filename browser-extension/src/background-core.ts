@@ -33,6 +33,12 @@ export interface PendingPrompt {
 export interface ExtApi extends NativeApi {
   selfId: string;
   getSettings(): Promise<unknown>;
+  /**
+   * Whether a download is paused while the app decides whether to take it. Not in Firefox (PO decision on #585): it
+   * cancels a paused download and won't resume it (#408), and starting it again left an empty file, a `.part` file and
+   * the real file saved as "(1)". There it runs on, and is cancelled only once the app takes it.
+   */
+  pausesWhileDeciding: boolean;
   pauseDownload(id: number): Promise<void>;
   resumeDownload(id: number): Promise<void>;
   cancelDownload(id: number): Promise<void>;
@@ -144,6 +150,8 @@ export function createBackground(api: ExtApi) {
    * leaves alone (`decide`: started by this extension).
    */
   async function continueInBrowser(downloadId: number, url: string) {
+    // Never paused, so it is still running (#585).
+    if (!api.pausesWhileDeciding) return;
     try {
       await api.resumeDownload(downloadId);
     } catch {
@@ -171,8 +179,8 @@ export function createBackground(api: ExtApi) {
       const d = decide(candidateOf(item), s, api.selfId);
       if (!d.intercept) return 'ignored';
       const url = item.finalUrl || item.url;
-      // Pause first so the browser does not keep downloading while Apollo Download Manager takes over.
-      await api.pauseDownload(item.id).catch(() => undefined);
+      // Pause first so the browser does not keep downloading while Apollo Download Manager takes over; not in Firefox (#585).
+      if (api.pausesWhileDeciding) await api.pauseDownload(item.id).catch(() => undefined);
       if (recent.check(url)) {
         // The same link was handed to Apollo Download Manager moments ago (double click or redirect echo).
         await api.cancelDownload(item.id).catch(() => undefined);

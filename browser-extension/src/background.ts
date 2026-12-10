@@ -14,6 +14,8 @@ const session = ext.storage.session as chrome.storage.StorageArea | undefined;
 
 const api: ExtApi = {
   selfId: ext.runtime.id,
+  // Only Firefox has runtime.getBrowserInfo; it isn't paused while the app decides (#585).
+  pausesWhileDeciding: typeof (ext.runtime as { getBrowserInfo?: unknown }).getBrowserInfo !== 'function',
   sendNativeMessage: (app, msg) => ext.runtime.sendNativeMessage(app, msg),
   getSettings: async () => (await ext.storage.local.get('settings')).settings,
   pauseDownload: (id) => ext.downloads.pause(id),
