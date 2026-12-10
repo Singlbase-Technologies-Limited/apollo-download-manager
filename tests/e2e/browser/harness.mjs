@@ -88,6 +88,17 @@ process.stdin.on('data', (chunk) => {
   return { path, entries };
 }
 
+const BACKSLASH = '\\';
+/** What can't stay as it is in JSON inside an inline script: `<`, `>`, and the line and paragraph separators. */
+const SCRIPT_UNSAFE = /[<>\u2028\u2029]/g;
+
+/**
+ * `value` as JSON that can sit inside an inline `<script>`: `<` and `>` escaped, so it can never end the script element
+ * or open a comment, and U+2028 and U+2029, which end a line in older JavaScript (#610, CodeQL js/bad-code-sanitization).
+ */
+export const scriptJson = (value) =>
+  JSON.stringify(value).replace(SCRIPT_UNSAFE, (c) => `${BACKSLASH}u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 const fileLinks = (n, prefix, ext = 'iso') => Array.from({ length: n }, (_, i) => `<a href="/files/${prefix}-${String(i)}.${ext}">${prefix} ${String(i)}</a>`).join('<br>');
 
 /**
@@ -109,12 +120,12 @@ export function pageFixture(url) {
     case '/page/late':
       return page(
         '<h1>Later</h1><div id="later"></div>',
-        `<script>setTimeout(() => { document.getElementById('later').innerHTML = ${JSON.stringify(fileLinks(20, 'late', 'pdf'))}; }, 2000);</script>`,
+        `<script>setTimeout(() => { document.getElementById('later').innerHTML = ${scriptJson(fileLinks(20, 'late', 'pdf'))}; }, 2000);</script>`,
       );
     case '/page/big':
       return page(
         `<h1>Big</h1>${fileLinks(5000, 'big', 'zip')}<div id="more"></div>`,
-        `<script>window.addMore = () => { const t0 = performance.now(); document.getElementById('more').innerHTML = ${JSON.stringify(fileLinks(20, 'more', 'zip'))}; return performance.now() - t0; };</script>`,
+        `<script>window.addMore = () => { const t0 = performance.now(); document.getElementById('more').innerHTML = ${scriptJson(fileLinks(20, 'more', 'zip'))}; return performance.now() - t0; };</script>`,
       );
     default:
       return null;
