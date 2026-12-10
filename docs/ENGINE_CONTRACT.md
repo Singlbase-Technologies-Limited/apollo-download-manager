@@ -182,6 +182,8 @@ In `manager/finished.rs`:
 - **A lost download comes back on its own:**
   - When the engine crashes, hangs or is restarted by hand, the supervisor reports what it was running as failed, with `ENGINE_STOPPED`, `ENGINE_HUNG` or `ENGINE_RESTARTED` (#39).
   - The manager recognises these (`lost_by_engine`) and puts the download back to waiting, with the reason shown.
+  - The reason is shown in plain words, such as "The transfer engine stopped unexpectedly. The download carries on from the last saved point.", with the supervisor's text as the technical detail (#603).
+  - Its progress is set to the bytes its checkpoint kept, or 0 without one. Bytes written after the last checkpoint went with the engine, so the progress doesn't step back later without a reason (#603).
   - It then resumes from its checkpoint once an engine runs (PO decision on #58).
 - **While the engine is unavailable,** a waiting download it refuses with `ENGINE_UNAVAILABLE` stays waiting instead of failing.
 - **Health and restarting:** `DirectTransfer::health` and `restart` report the engine's health and restart it ("Restart transfer engine"). An engine in the app's process is always running, and `restart` is `Unsupported` for it.

@@ -2649,7 +2649,14 @@ mod engine_loss {
         m.pump(T0 + 2);
         let r = m.get(&id).unwrap();
         assert_eq!(r.status, DownloadStatus::Queued, "it waits, it didn't fail");
-        assert_eq!(r.error, Some(lost()), "with the reason shown");
+        let error = r.error.clone().unwrap();
+        assert_eq!(
+            error.message,
+            "The transfer engine stopped unexpectedly. The download carries on from the last \
+             saved point.",
+            "with the reason shown in plain words (#603)"
+        );
+        assert_eq!(error.detail.as_deref(), Some(ENGINE_STOPPED));
         assert_eq!(r.progress.completed_bytes, 2048);
         assert_eq!(m.queue()[0].id, id);
 
@@ -2672,6 +2679,34 @@ mod engine_loss {
         let r = m.get(&id).unwrap();
         assert_eq!(r.status, DownloadStatus::Downloading);
         assert_eq!(r.error, None);
+    }
+
+    #[test]
+    fn a_download_the_engine_lost_shows_what_its_checkpoint_kept() {
+        // #603: bytes written after the last checkpoint are lost with the engine. Showing them
+        // until the next engine reports made the progress step back later, with no reason given.
+        let (mut m, control, id) = setup();
+        control.emit(TransferEvent::Checkpoint {
+            id: TransferId(1),
+            checkpoint: checkpoint(),
+        });
+        control.progress(TransferId(1), 3000, Some(4096));
+        m.pump(T0 + 1);
+        control.fail(TransferId(1), lost());
+        control.set_unavailable(Some(ErrorCode::EngineUnavailable));
+        m.pump(T0 + 2);
+        assert_eq!(m.get(&id).unwrap().progress.completed_bytes, 2048);
+    }
+
+    #[test]
+    fn a_download_the_engine_lost_before_any_checkpoint_shows_none_kept() {
+        let (mut m, control, id) = setup();
+        control.progress(TransferId(1), 3000, Some(4096));
+        m.pump(T0 + 1);
+        control.fail(TransferId(1), lost());
+        control.set_unavailable(Some(ErrorCode::EngineUnavailable));
+        m.pump(T0 + 2);
+        assert_eq!(m.get(&id).unwrap().progress.completed_bytes, 0);
     }
 
     #[test]
