@@ -449,6 +449,10 @@ fn a_host_that_does_not_resolve_fails_as_transient() {
             assert_eq!(e.class, FailureClass::Transient, "{e:?}");
             assert!(e.retryable);
             assert!(e.message.contains("could not be resolved"), "{}", e.message);
+            // #609: with a route out, the name doesn't exist, and the download won't wait for the
+            // network; without one, or when the route can't be read, it waits.
+            let route_out = velocity_core::adapters::has_default_route().unwrap_or(false);
+            assert_eq!(e.no_network, !route_out, "route out: {route_out}");
         }
         other => panic!("expected a transient failure, got {other:?}"),
     }

@@ -4464,7 +4464,7 @@
      "content": [
       {
        "type": "text",
-       "text": "A download that fails because there is no network, or because the server's name doesn't resolve, shows "
+       "text": "A download that fails because there is no network shows "
       },
       {
        "type": "strong",
@@ -4477,7 +4477,7 @@
       },
       {
        "type": "text",
-       "text": ". It keeps what it has, takes no place among the downloads running at once, and starts again by itself when the network comes back, however long that takes. It's listed under Queued."
+       "text": ". That includes a server name that can't be looked up while this computer has no way out to the internet; with the internet working, a name that doesn't exist fails instead, after a few tries, so you can fix the link. It keeps what it has, takes no place among the downloads running at once, and starts again by itself when the network comes back, however long that takes. It's listed under Queued."
       }
      ]
     },
@@ -5006,7 +5006,7 @@
     {
      "anchor": "when-the-network-drops",
      "heading": "When the network drops",
-     "text": "A download that fails because there is no network, or because the server's name doesn't resolve, shows Waiting for network. It keeps what it has, takes no place among the downloads running at once, and starts again by itself when the network comes back, however long that takes. It's listed under Queued. Retry starts it now; Cancel stops it. Restart downloads when the network is back (Settings, Queue and performance) turns this off: the download then shows Failed, and you retry it. A short cut while a download runs doesn't stop it: it keeps trying for about 5 minutes, then goes on from where it stopped."
+     "text": "A download that fails because there is no network shows Waiting for network. That includes a server name that can't be looked up while this computer has no way out to the internet; with the internet working, a name that doesn't exist fails instead, after a few tries, so you can fix the link. It keeps what it has, takes no place among the downloads running at once, and starts again by itself when the network comes back, however long that takes. It's listed under Queued. Retry starts it now; Cancel stops it. Restart downloads when the network is back (Settings, Queue and performance) turns this off: the download then shows Failed, and you retry it. A short cut while a download runs doesn't stop it: it keeps trying for about 5 minutes, then goes on from where it stopped."
     },
     {
      "anchor": "when-it-needs-its-login-again",
@@ -14438,7 +14438,7 @@
        [
         {
          "type": "text",
-         "text": "No connection could be made: no Wi-Fi or cable, or the server's name didn't resolve"
+         "text": "No connection could be made: no Wi-Fi or cable, so no way out to the internet"
         }
        ],
        [
@@ -15229,7 +15229,7 @@
     {
      "anchor": "a-download-waits",
      "heading": "A download waits",
-     "text": "What you see What it means What to do Retrying in … or Waiting to retry The download failed in a way worth retrying Nothing: Apollo Download Manager tries again by itself. If it ends as Failed, the message says why Waiting for network No connection could be made: no Wi-Fi or cable, or the server's name didn't resolve Nothing: it continues when the network is back. If the network works and it still waits, check the link and the proxy in Settings, then Retry No data received The server stopped sending Nothing at first: after 30 seconds Apollo Download Manager resets the connection and tries again. If it keeps happening, check your network connection Queued The queue already runs as many downloads as Settings allows (2 by default), or the schedule is outside its hours (the list says Scheduled: … with when it starts), or it has its own start time (Starts …) Wait, or raise Simultaneous downloads (Queue and schedule) Needs its login Apollo Download Manager restarted, and didn't keep the download's login, headers or key Resume it and enter them again. Tick Remember this login next time A notice that the transfer engine isn't running The engine stopped, and the downloads wait Usually nothing: Apollo Download Manager starts it again. If it crashed more than 5 times in 5 minutes, use Restart transfer engine in Settings, About and diagnostics Waiting for peers (a torrent) No one is sharing the torrent right now Wait. A private torrent finds its peers again after a restart only if its trackers were remembered (Torrents)"
+     "text": "What you see What it means What to do Retrying in … or Waiting to retry The download failed in a way worth retrying Nothing: Apollo Download Manager tries again by itself. If it ends as Failed, the message says why Waiting for network No connection could be made: no Wi-Fi or cable, so no way out to the internet Nothing: it continues when the network is back. If the network works and it still waits, check the link and the proxy in Settings, then Retry No data received The server stopped sending Nothing at first: after 30 seconds Apollo Download Manager resets the connection and tries again. If it keeps happening, check your network connection Queued The queue already runs as many downloads as Settings allows (2 by default), or the schedule is outside its hours (the list says Scheduled: … with when it starts), or it has its own start time (Starts …) Wait, or raise Simultaneous downloads (Queue and schedule) Needs its login Apollo Download Manager restarted, and didn't keep the download's login, headers or key Resume it and enter them again. Tick Remember this login next time A notice that the transfer engine isn't running The engine stopped, and the downloads wait Usually nothing: Apollo Download Manager starts it again. If it crashed more than 5 times in 5 minutes, use Restart transfer engine in Settings, About and diagnostics Waiting for peers (a torrent) No one is sharing the torrent right now Wait. A private torrent finds its peers again after a restart only if its trackers were remembered (Torrents)"
     },
     {
      "anchor": "a-download-stopped-and-asks-something",
