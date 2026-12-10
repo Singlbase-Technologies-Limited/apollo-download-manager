@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app/App';
 import type { HistoryEntry, HistoryPage, HistoryQuery } from '../../contract';
 import { DEFAULT_LAYOUT } from '../../layout/layoutLogic';
@@ -78,10 +78,39 @@ describe('the history (#32)', () => {
       },
     });
     const user = await openHistory();
-    expect(await screen.findByText('1–100 of 250')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    const range = await screen.findByText('1–100 of 250');
+    // The paging bar's own button: a query over the whole view names each of its 200 row controls first (#616).
+    await user.click(within(range.parentElement as HTMLElement).getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('101–200 of 250')).toBeTruthy();
     expect(queries(state).at(-1)).toMatchObject({ limit: 100, offset: 100 });
+  });
+
+  // #616: 250 ms after the view opened, the search's debounce went back to the first page, though nothing was typed, so
+  // a page chosen that soon was undone; under the full suite's load the paging test failed so.
+  it('keeps the page chosen right after it opens', async () => {
+    installFakeBackend({
+      history: (q) => {
+        const all = Array.from({ length: 250 }, (_, i) => entry(i));
+        const offset = q.offset ?? 0;
+        return { entries: all.slice(offset, offset + (q.limit ?? 100)), total: all.length };
+      },
+    });
+    renderApp();
+    const historyButton = await screen.findByRole('button', { name: /^History/ });
+    // A held clock from before the view opens: Next is chosen within its first 250 ms, every time.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.click(historyButton);
+      for (let i = 0; i < 50 && !screen.queryByText('1–100 of 250'); i++) await act(() => vi.advanceTimersByTimeAsync(0));
+      const range = screen.getByText('1–100 of 250');
+      // The paging bar's own button: a query over the whole view names each of its 200 row controls first.
+      fireEvent.click(within(range.parentElement as HTMLElement).getByRole('button', { name: 'Next page' }));
+      for (let i = 0; i < 50 && !screen.queryByText('101–200 of 250'); i++) await act(() => vi.advanceTimersByTimeAsync(0));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(screen.getByText('101–200 of 250')).toBeTruthy();
   });
 
   it('removes the selected entries, saying their files stay', async () => {

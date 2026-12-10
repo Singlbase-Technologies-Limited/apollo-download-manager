@@ -44,13 +44,17 @@ export function HistoryView() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
+  // A new search goes back to the first page once typing pauses; the same text, as when the view opens, keeps the page
+  // chosen (#616).
   useEffect(() => {
+    const next = search.trim();
+    if (next === debounced) return;
     const t = setTimeout(() => {
-      setDebounced(search.trim());
+      setDebounced(next);
       setPage(0);
     }, 250);
     return () => { clearTimeout(t); };
-  }, [search]);
+  }, [search, debounced]);
 
   const query: HistoryQuery = { search: debounced || null, status: status === ANY ? null : status, limit: PAGE, offset: page * PAGE };
   const history = useQuery({ queryKey: ['history', query], queryFn: () => api.history(query), placeholderData: keepPreviousData, retry: false });

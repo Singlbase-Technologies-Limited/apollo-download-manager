@@ -57,7 +57,7 @@ The panel (#61, V1's `DetailsPanel`) is [`src/features/downloads/DetailsPanel.ts
 The history (#32, V1's `HistoryView`) is [`src/features/history/HistoryView.tsx`](../src/features/history/HistoryView.tsx).
 
 - **What it shows:** every finished download, newest first, 100 a page, with how it ended, why it failed, and whether it is still in the list.
-- **Search and filter:** the search waits 250 ms after typing and goes back to the first page; the status filter is completed, failed or cancelled.
+- **Search and filter:** the search waits 250 ms after typing and goes back to the first page, only when its text changed: a page chosen as the view opens stays (#616). The status filter is completed, failed or cancelled.
 - **Removing:** "Remove selected" and "Clear history" (which asks first) take entries out of the history. Files are never touched, and a download still in the list stays there.
 - **Again:** opens the Add dialog with the entry's link, so adding it goes through the usual questions (#60).
 
