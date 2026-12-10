@@ -39,6 +39,9 @@ struct State {
     /// Makes `cancel` of a running transfer wait for [`FakeControl::confirm_cancel`], as the
     /// engine's worker reports Removed only once it has stopped (#339).
     defer_cancels: bool,
+    /// Makes `pause` of a running transfer wait for [`FakeControl::confirm_pause`], as the
+    /// engine's worker reports Paused only once it has stopped (#588).
+    defer_pauses: bool,
 }
 
 struct Transfer {
@@ -283,6 +286,19 @@ impl FakeControl {
         lock(&self.state).defer_cancels = true;
     }
 
+    /// From now on a running transfer's `pause` is accepted but not done until
+    /// [`Self::confirm_pause`], as the engine's worker stops first (#588).
+    pub fn defer_pauses(&self) {
+        lock(&self.state).defer_pauses = true;
+    }
+
+    /// Ends a deferred pause: the transfer reports Paused.
+    pub fn confirm_pause(&self, id: TransferId) {
+        lock(&self.state)
+            .transition(id, &ACTIVE, DownloadStatus::Paused)
+            .expect("a deferred pause of an unfinished transfer");
+    }
+
     /// Ends a deferred cancel: the transfer reports Removed.
     pub fn confirm_cancel(&self, id: TransferId) {
         let mut s = lock(&self.state);
@@ -320,6 +336,9 @@ impl DirectTransfer for FakeTransfer {
     fn pause(&mut self, id: TransferId) -> Result<(), ErrorCode> {
         let mut s = lock(&self.state);
         s.command(format!("pause {}", id.0))?;
+        if s.defer_pauses && ACTIVE.contains(&s.transfer(id)?.snapshot.status) {
+            return Ok(());
+        }
         s.transition(id, &ACTIVE, DownloadStatus::Paused)
     }
 
