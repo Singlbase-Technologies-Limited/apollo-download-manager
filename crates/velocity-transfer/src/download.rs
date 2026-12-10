@@ -116,6 +116,9 @@ pub mod started_over {
     /// The first source failed after it sent bytes, and another took over (#55).
     pub const SOURCE_FAILED: &str =
         "The first source failed, so the download started again from another.";
+    /// A mirror sent a file that failed the whole-file checksum, and another took over (#589).
+    pub const WRONG_FILE: &str =
+        "A mirror sent a file that doesn't match the checksum, so the download started again from another.";
 }
 
 /// Lets a caller follow, pause and stop a running download (the engine, #37, #43).
@@ -708,6 +711,9 @@ pub fn download_to(
 ///   left, the next one leads, and the download starts over from it: bytes that nothing proved
 ///   the same are never mixed.
 /// - **Bad pieces** are blamed on the sources that sent them ([`Sources::blame`]).
+/// - **A wrong file:** when the whole file fails its checksum, the sources that sent it are
+///   dropped and the download starts over from the next ([`Sources::sent_wrong_file`]); it fails
+///   when none is left (#589, PO decision). One URL fails at once, as before (#274).
 /// - **Logins and custom headers** go only to the first URL's origin.
 ///
 /// One URL downloads exactly as before.
@@ -876,24 +882,57 @@ pub fn download_from(
             other => other,
         });
     }
-    // Pieces were checked as they were covered; bad ones are fetched again now (#46).
-    outcome = match outcome {
-        Ok(fetched) => repair_pieces(
-            lp,
-            &mut sources,
-            options,
-            &mut part,
-            &mut ck,
-            control,
-            fetched,
-        ),
-        failed => failed,
+    // Pieces were checked as they were covered; bad ones are fetched again now (#46). Then the
+    // whole file is checked. With mirrors, the ones that sent a file that doesn't match are
+    // dropped, and the file starts over from the next; it fails when none is left (#589).
+    let mut wrong_mirrors = 0;
+    let finished = loop {
+        let fetched = match outcome.and_then(|fetched| {
+            repair_pieces(
+                lp,
+                &mut sources,
+                options,
+                &mut part,
+                &mut ck,
+                control,
+                fetched,
+            )
+        }) {
+            Ok(fetched) => fetched,
+            Err(e) => break Err(e),
+        };
+        control.running(0, false);
+        match part.verify(fetched.total, checksum, control) {
+            Ok(checked) => break Ok((fetched, checked)),
+            Err(DownloadError::IntegrityFailed(_)) if sources.len() > 1 => {
+                wrong_mirrors += sources.sent_wrong_file();
+                ck.distrust(control);
+                let Some(next) = sources.fallback(sources.lead()) else {
+                    let algorithm = checksum
+                        .expect("only a checksum fails the whole file")
+                        .algorithm;
+                    break Err(DownloadError::IntegrityFailed(failure::mirrors_mismatch(
+                        algorithm,
+                        wrong_mirrors,
+                        sources.len(),
+                    )));
+                };
+                control.started_over(started_over::WRONG_FILE);
+                part.keep = false;
+                part.start_over()?;
+                sources.make_lead(next);
+                ck = Checkpointer::new(options.checkpoints, sources.url(next));
+                control.running(1, false);
+                outcome = fresh_from_any(lp, &mut sources, options, &mut part, &mut ck, control);
+            }
+            Err(e) => break Err(e),
+        }
     };
     control.running(0, false);
     // Bytes from an earlier attempt are still part of the file, unless it started over since.
     let resumed_bytes = if ck.resumed { resumed_bytes } else { 0 };
-    match outcome {
-        Ok(fetched) => {
+    match finished {
+        Ok((fetched, checked)) => {
             let (written, wasted, sparse) = (part.written, part.wasted, part.sparse);
             let destination = match target {
                 Target::File(destination) => destination.to_owned(),
@@ -901,12 +940,7 @@ pub fn download_from(
                     DownloadError::Io("the server's answer never named the file".to_owned())
                 })?,
             };
-            if let Err(e) = part.finish(fetched.total, &destination, checksum, control) {
-                if matches!(e, DownloadError::IntegrityFailed(_)) {
-                    ck.distrust(control);
-                }
-                return Err(e);
-            }
+            part.finish(checked, &destination)?;
             mark_downloaded(&destination, sources.url(sources.lead()));
             Ok(DownloadReport {
                 mode: fetched.mode,
@@ -923,7 +957,7 @@ pub fn download_from(
                 peak_requests: control.peak_requests.load(Ordering::Acquire),
                 sources: sources.report(),
                 verification: if checksum.is_some() || expected.pieces.is_some() {
-                    // `finish` checked the checksum, and `repair_pieces` every piece.
+                    // `verify` checked the checksum, and `repair_pieces` every piece.
                     Verification::Verified
                 } else if resumed_bytes > 0 && ck.file.validator.is_none() {
                     // Bytes from an earlier attempt, kept on the length alone (ADR-0010).
@@ -2297,8 +2331,15 @@ fn fetch_ranges(
             .count() as u32;
         // A failure worth retrying frees its connection for a wait; otherwise the download fails.
         // A server that throttled and now refuses the connection is given minutes (#247).
+        // A throttle while other requests are being served lowers the connections to those, and
+        // the refused bytes go to them, without a wait that would hold their place (#590).
         let mut retry_later =
             |t: TransferError, retry_after: Option<Duration>, written: u64, refused: bool| {
+                if t.class == FailureClass::Throttled && !refused && serving > 0 {
+                    throttled_to = retry::after_throttling(connections, serving);
+                    control.throttled_to.store(throttled_to, Ordering::Release);
+                    return;
+                }
                 let (t, retry_after) = if refused {
                     (refused_failure(), Some(retrier.refused_wait(written)))
                 } else {
@@ -3075,6 +3116,9 @@ fn new_part(path: &Path, sparse: bool) -> Result<files::NewPart, DownloadError> 
     })
 }
 
+/// Proof that [`PartFile::verify`] passed, which [`PartFile::finish`] needs.
+struct Checked(());
+
 struct PartFile {
     path: PathBuf,
     file: Option<File>,
@@ -3481,17 +3525,17 @@ impl PartFile {
         Ok(())
     }
 
-    /// The completion gate (report section 5.3), in order: coverage is `[0, total)`, the length
-    /// is `total`, the whole-file hash matches `checksum` when there is one, the file is synced to
-    /// disk, and it is renamed to `destination` without replacing an existing file. Removes the
-    /// part file either way, except after a wrong checksum: then it is kept for inspection.
-    fn finish(
-        mut self,
+    /// The completion gate's checks (report section 5.3), in order: coverage is `[0, total)`, the
+    /// length is `total`, and the whole-file hash matches `checksum` when there is one. After a
+    /// wrong checksum the part file is kept for inspection, unless the download starts over from
+    /// another mirror (#589). [`PartFile::finish`] takes what this returns, so nothing is renamed
+    /// unchecked.
+    fn verify(
+        &mut self,
         total: u64,
-        destination: &Path,
         checksum: Option<&Checksum>,
         control: &Control,
-    ) -> Result<(), DownloadError> {
+    ) -> Result<Checked, DownloadError> {
         if !self.coverage.covers(0, total) {
             return Err(TransferError::new(
                 FailureClass::Transient,
@@ -3527,6 +3571,13 @@ impl PartFile {
                 )));
             }
         }
+        Ok(Checked(()))
+    }
+
+    /// The rest of the completion gate, once [`PartFile::verify`] passed: the file is synced to
+    /// disk, and renamed to `destination` without replacing an existing file. Removes the part
+    /// file if that fails.
+    fn finish(mut self, _checked: Checked, destination: &Path) -> Result<(), DownloadError> {
         let file = self.file.take().expect("the part file is open");
         file.sync_all()
             .map_err(|e| io_error("sync", &self.path, &e))?;

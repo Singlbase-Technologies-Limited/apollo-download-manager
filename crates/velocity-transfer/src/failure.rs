@@ -6,7 +6,7 @@
 use std::io;
 use std::time::{Duration, SystemTime};
 
-use velocity_core::domain::{Confirm, FailureClass, HostKeyCheck, TransferError};
+use velocity_core::domain::{Confirm, ErrorCode, FailureClass, HostKeyCheck, TransferError};
 use velocity_core::transfer::HashAlgorithm;
 use velocity_curl::{
     AddressProblem, CertificateProblem, CurlFailure, FetchError, HostKeyProblem, ResponseHead,
@@ -101,14 +101,7 @@ pub(crate) fn link_refused(error: &TransferError) -> bool {
 /// to check the checksum first. A retry by hand still downloads it again, and the part file stays
 /// for inspection.
 pub(crate) fn checksum_mismatch(algorithm: HashAlgorithm, got: &str) -> TransferError {
-    let name = match algorithm {
-        HashAlgorithm::Md5 => "MD5",
-        HashAlgorithm::Sha1 => "SHA-1",
-        HashAlgorithm::Sha224 => "SHA-224",
-        HashAlgorithm::Sha256 => "SHA-256",
-        HashAlgorithm::Sha384 => "SHA-384",
-        HashAlgorithm::Sha512 => "SHA-512",
-    };
+    let name = algorithm_name(algorithm);
     TransferError::new(
         FailureClass::Permanent,
         None,
@@ -118,6 +111,46 @@ pub(crate) fn checksum_mismatch(algorithm: HashAlgorithm, got: &str) -> Transfer
              file, not renamed; retrying downloads it again."
         ),
     )
+}
+
+/// Every mirror was used up, and `wrong` of the `mirrors` sent a file that doesn't match its
+/// checksum (#589, PO decision): the others couldn't be used. Kept as a part file, as for one link.
+pub(crate) fn mirrors_mismatch(
+    algorithm: HashAlgorithm,
+    wrong: usize,
+    mirrors: usize,
+) -> TransferError {
+    let name = algorithm_name(algorithm);
+    let who = if wrong >= mirrors {
+        format!("All {mirrors} mirrors")
+    } else {
+        format!("{wrong} of {mirrors} mirrors")
+    };
+    let rest = if wrong >= mirrors {
+        ""
+    } else {
+        ", and the others couldn't be used"
+    };
+    TransferError::new(
+        FailureClass::Permanent,
+        None,
+        &format!(
+            "{who} sent a file that doesn't match its {name} checksum{rest}. Check that the \
+             checksum is the one given for this exact file. The last one was kept as a .vdmpart \
+             file, not renamed; retrying downloads it again."
+        ),
+    )
+}
+
+fn algorithm_name(algorithm: HashAlgorithm) -> &'static str {
+    match algorithm {
+        HashAlgorithm::Md5 => "MD5",
+        HashAlgorithm::Sha1 => "SHA-1",
+        HashAlgorithm::Sha224 => "SHA-224",
+        HashAlgorithm::Sha256 => "SHA-256",
+        HashAlgorithm::Sha384 => "SHA-384",
+        HashAlgorithm::Sha512 => "SHA-512",
+    }
 }
 
 /// A piece that was still bad after it was fetched again `refetches` times (#46, PO decision): the
@@ -247,18 +280,28 @@ fn host_key_failure(problem: HostKeyProblem) -> TransferError {
     })
 }
 
-/// `error`, marked by what its kind means for the app. Made by having no network when no
-/// connection could be made (#318): the name didn't resolve, this computer had no route, or the
-/// connection timed out. A connection the server refused isn't (#587): the server was reached, so
-/// the network works, and waiting for it would never end; the engine's retries and then a plain
-/// failure follow. Nor is a connection cut after it was made, as the engine's own retries ride
-/// that out (#317). A refused login, when the server refused it (#249), or the key couldn't be
-/// opened (#592).
+/// `error`, marked by what its kind means for the app, with this computer's route out read from
+/// the system ([`velocity_core::adapters::has_default_route`]).
 fn marked(kind: CurlFailure, error: TransferError) -> TransferError {
+    marked_with(kind, error, velocity_core::adapters::has_default_route)
+}
+
+/// `error`, marked by what its kind means for the app. Marked as having no network when no
+/// connection could be made (#318): this computer had no route, or the connection timed out. A
+/// name that didn't resolve too, but only when `route_out` says this computer has no route to
+/// the internet, or can't say (PO decisions on #609): with one, the name doesn't exist, and
+/// waiting would never end. A connection the server refused isn't (#587): the server was reached,
+/// so the network works. Those get the engine's retries and then a plain failure. Nor is a
+/// connection cut after it was made, as the engine's own retries ride that out (#317). A refused
+/// login, when the server refused it (#249), or the key couldn't be opened (#592).
+fn marked_with(
+    kind: CurlFailure,
+    error: TransferError,
+    route_out: impl FnOnce() -> Result<bool, ErrorCode>,
+) -> TransferError {
     match kind {
-        CurlFailure::Resolve | CurlFailure::NoNetwork | CurlFailure::Timeout => {
-            error.with_no_network()
-        }
+        CurlFailure::NoNetwork | CurlFailure::Timeout => error.with_no_network(),
+        CurlFailure::Resolve if !route_out().unwrap_or(false) => error.with_no_network(),
         // The server refused the login: the app asks for another (#249). So does a key that
         // couldn't be opened, to type its passphrase again (#592).
         CurlFailure::LoginDenied | CurlFailure::KeyUnreadable => error.with_login_required(),
@@ -484,7 +527,8 @@ mod tests {
     /// #318: a failure because no connection could be made says so, for HTTP, FTP and SFTP alike,
     /// so the download can wait for the network. Every other failure doesn't: a server that
     /// refused the connection was reached, so the network works and waiting for it would never
-    /// end (#587).
+    /// end (#587). A name that didn't resolve depends on the route out: see
+    /// `an_unresolved_name_waits_for_the_network_only_without_a_route_out` (#609).
     #[test]
     fn only_a_connection_that_could_not_be_made_is_marked_as_no_network() {
         let curl = |kind| {
@@ -500,11 +544,7 @@ mod tests {
                 message: "x".to_owned(),
             })
         };
-        for kind in [
-            CurlFailure::Resolve,
-            CurlFailure::NoNetwork,
-            CurlFailure::Timeout,
-        ] {
+        for kind in [CurlFailure::NoNetwork, CurlFailure::Timeout] {
             assert!(curl(kind).no_network, "{kind:?}");
             assert!(sftp(kind).no_network, "SFTP {kind:?}");
         }
@@ -527,6 +567,36 @@ mod tests {
             assert!(!sftp(kind).no_network, "SFTP case {case}");
         }
         assert!(!status_failure(404).unwrap().no_network);
+    }
+
+    /// #609 (PO decisions): a name that didn't resolve is no network only when this computer has
+    /// no route to the internet; with one, it is a name that doesn't exist, and the download fails
+    /// after its retries instead of waiting forever. When the route can't be read, it waits, as
+    /// before. No route and a timeout stay no network whatever the route says.
+    #[test]
+    fn an_unresolved_name_waits_for_the_network_only_without_a_route_out() {
+        let error = || TransferError::new(FailureClass::Transient, None, "x");
+        let with = |kind, route: Result<bool, ErrorCode>| marked_with(kind, error(), || route);
+        assert!(with(CurlFailure::Resolve, Ok(false)).no_network, "no route");
+        assert!(
+            !with(CurlFailure::Resolve, Ok(true)).no_network,
+            "a route out"
+        );
+        assert!(
+            with(CurlFailure::Resolve, Err(ErrorCode::Io)).no_network,
+            "unknown"
+        );
+        for kind in [CurlFailure::NoNetwork, CurlFailure::Timeout] {
+            assert!(with(kind, Ok(true)).no_network, "{kind:?}");
+        }
+        assert!(!with(CurlFailure::Connect, Ok(false)).no_network);
+        // The route is asked only for a name that didn't resolve.
+        let asked = std::cell::Cell::new(false);
+        marked_with(CurlFailure::Timeout, error(), || {
+            asked.set(true);
+            Ok(true)
+        });
+        assert!(!asked.get());
     }
 
     #[test]

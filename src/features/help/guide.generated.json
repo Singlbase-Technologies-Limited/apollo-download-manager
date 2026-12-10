@@ -4464,7 +4464,7 @@
      "content": [
       {
        "type": "text",
-       "text": "A download that fails because there is no network, or because the server's name doesn't resolve, shows "
+       "text": "A download that fails because there is no network shows "
       },
       {
        "type": "strong",
@@ -4477,7 +4477,7 @@
       },
       {
        "type": "text",
-       "text": ". It keeps what it has, takes no place among the downloads running at once, and starts again by itself when the network comes back, however long that takes. It's listed under Queued."
+       "text": ". That includes a server name that can't be looked up while this computer has no way out to the internet; with the internet working, a name that doesn't exist fails instead, after a few tries, so you can fix the link. It keeps what it has, takes no place among the downloads running at once, and starts again by itself when the network comes back, however long that takes. It's listed under Queued."
       }
      ]
     },
@@ -5006,7 +5006,7 @@
     {
      "anchor": "when-the-network-drops",
      "heading": "When the network drops",
-     "text": "A download that fails because there is no network, or because the server's name doesn't resolve, shows Waiting for network. It keeps what it has, takes no place among the downloads running at once, and starts again by itself when the network comes back, however long that takes. It's listed under Queued. Retry starts it now; Cancel stops it. Restart downloads when the network is back (Settings, Queue and performance) turns this off: the download then shows Failed, and you retry it. A short cut while a download runs doesn't stop it: it keeps trying for about 5 minutes, then goes on from where it stopped."
+     "text": "A download that fails because there is no network shows Waiting for network. That includes a server name that can't be looked up while this computer has no way out to the internet; with the internet working, a name that doesn't exist fails instead, after a few tries, so you can fix the link. It keeps what it has, takes no place among the downloads running at once, and starts again by itself when the network comes back, however long that takes. It's listed under Queued. Retry starts it now; Cancel stops it. Restart downloads when the network is back (Settings, Queue and performance) turns this off: the download then shows Failed, and you retry it. A short cut while a download runs doesn't stop it: it keeps trying for about 5 minutes, then goes on from where it stopped."
     },
     {
      "anchor": "when-it-needs-its-login-again",
@@ -12840,7 +12840,7 @@
        [
         {
          "type": "text",
-         "text": "Nothing: Apollo Download Manager waits as long as the server asks, up to 10 minutes, and uses fewer connections with that server until it quits. If it still fails, try again later"
+         "text": "Nothing: Apollo Download Manager uses fewer connections with that server until it quits. When some of the download's connections still work, it carries on with those; otherwise it waits as long as the server asks, up to 10 minutes. If it still fails, try again later"
         }
        ]
       ],
@@ -13743,6 +13743,34 @@
        [
         {
          "type": "text",
+         "text": "\"All 3 mirrors sent a file that doesn't match its SHA-256 checksum …\", or \"1 of 3 mirrors …, and the others couldn't be used\""
+        }
+       ],
+       [
+        {
+         "type": "text",
+         "text": "A download with mirrors: each mirror that sent a file was tried in turn, and none sent the file the checksum describes. One that sends a wrong file is dropped, and the download starts again from the next, so this shows only when none is left"
+        }
+       ],
+       [
+        {
+         "type": "text",
+         "text": "Check the checksum, as above. The last file is kept as "
+        },
+        {
+         "type": "code",
+         "text": "<name>.vdmpart"
+        },
+        {
+         "type": "text",
+         "text": "; retrying downloads it again"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "type": "text",
          "text": "\"The downloaded file's piece n of m doesn't match its trusted hash, …\""
         }
        ],
@@ -14260,7 +14288,7 @@
     {
      "anchor": "waiting-and-retrying",
      "heading": "Waiting and retrying",
-     "text": "Message or status What it means What to do Retrying, with \"Trying again (2 of 5).\" A request failed, for the reason shown, and is tried again after a wait. A start gives up after 5 tries Nothing. If the server can't be reached at all, the download fails after those tries: check the link and your connection, then Retry Retrying, with \"Retrying automatically (1 of 2).\" The download failed in a way worth retrying, and waits before starting again Nothing. If it ends as Failed, the message says why No data received No data has come from the server for 15 seconds Nothing at first: after 30 seconds the connection is reset and tried again. If it keeps happening, check your network connection \"The server is rate limiting requests. …\" (HTTP 429) or \"The server is temporarily unavailable or overloaded.\" (HTTP 503) The server asked for fewer requests Nothing: Apollo Download Manager waits as long as the server asks, up to 10 minutes, and uses fewer connections with that server until it quits. If it still fails, try again later \"The file changed on the server during download, twice: …\" The file on the server was replaced while it downloaded, and again after the download started over Retry later, when the site has finished updating the file"
+     "text": "Message or status What it means What to do Retrying, with \"Trying again (2 of 5).\" A request failed, for the reason shown, and is tried again after a wait. A start gives up after 5 tries Nothing. If the server can't be reached at all, the download fails after those tries: check the link and your connection, then Retry Retrying, with \"Retrying automatically (1 of 2).\" The download failed in a way worth retrying, and waits before starting again Nothing. If it ends as Failed, the message says why No data received No data has come from the server for 15 seconds Nothing at first: after 30 seconds the connection is reset and tried again. If it keeps happening, check your network connection \"The server is rate limiting requests. …\" (HTTP 429) or \"The server is temporarily unavailable or overloaded.\" (HTTP 503) The server asked for fewer requests Nothing: Apollo Download Manager uses fewer connections with that server until it quits. When some of the download's connections still work, it carries on with those; otherwise it waits as long as the server asks, up to 10 minutes. If it still fails, try again later \"The file changed on the server during download, twice: …\" The file on the server was replaced while it downloaded, and again after the download started over Retry later, when the site has finished updating the file"
     },
     {
      "anchor": "links-and-servers",
@@ -14280,7 +14308,7 @@
     {
      "anchor": "files-checksums-and-metalink",
      "heading": "Files, checksums and Metalink",
-     "text": "Message What it means What to do \"The destination file already exists; it is never replaced\" A file appeared at the download's name while it downloaded. Apollo Download Manager kept it Move or rename that file, or add the download again with another name \"The downloaded file doesn't match its SHA-256 checksum …\" (or MD5, SHA-1, SHA-224, SHA-384, SHA-512) The file that arrived isn't the one the checksum describes: a wrong checksum, another version, or damage on the way Check that the checksum is the one the site gives for this exact file. The unfinished file is kept as <name>.vdmpart; retrying downloads it again \"The downloaded file's piece n of m doesn't match its trusted hash, …\" A server or mirror keeps sending wrong data for part of the file Retry later, or from another mirror \"The file's trusted piece list doesn't fit it: …\" The Metalink file describes a file of another size than the server sends Get the Metalink file and the download from the same place and version \"Apollo Download Manager downloaded this Metalink file but couldn't add its files: …\" The download was a Metalink file it can't use, for the reason that follows The Metalink file is kept. Download the files another way, or ask the site for a correct Metalink file \"The Metalink file names a file Apollo Download Manager won't create: …\" or \"… declares a document type, which Apollo Download Manager refuses: …\" The Metalink file is unsafe: a file name that leaves the folder, or content that could harm this computer Don't use this Metalink file. Ask the site for a correct one \"There is not enough disk space.\" The disk filled up. What was downloaded is kept Free some space, then Retry: the download goes on from where it stopped \"Apollo Download Manager isn't allowed to write to that location.\" The folder stopped accepting writes: its permissions changed, or the drive became read-only Give your user write access again, then Retry"
+     "text": "Message What it means What to do \"The destination file already exists; it is never replaced\" A file appeared at the download's name while it downloaded. Apollo Download Manager kept it Move or rename that file, or add the download again with another name \"The downloaded file doesn't match its SHA-256 checksum …\" (or MD5, SHA-1, SHA-224, SHA-384, SHA-512) The file that arrived isn't the one the checksum describes: a wrong checksum, another version, or damage on the way Check that the checksum is the one the site gives for this exact file. The unfinished file is kept as <name>.vdmpart; retrying downloads it again \"All 3 mirrors sent a file that doesn't match its SHA-256 checksum …\", or \"1 of 3 mirrors …, and the others couldn't be used\" A download with mirrors: each mirror that sent a file was tried in turn, and none sent the file the checksum describes. One that sends a wrong file is dropped, and the download starts again from the next, so this shows only when none is left Check the checksum, as above. The last file is kept as <name>.vdmpart; retrying downloads it again \"The downloaded file's piece n of m doesn't match its trusted hash, …\" A server or mirror keeps sending wrong data for part of the file Retry later, or from another mirror \"The file's trusted piece list doesn't fit it: …\" The Metalink file describes a file of another size than the server sends Get the Metalink file and the download from the same place and version \"Apollo Download Manager downloaded this Metalink file but couldn't add its files: …\" The download was a Metalink file it can't use, for the reason that follows The Metalink file is kept. Download the files another way, or ask the site for a correct Metalink file \"The Metalink file names a file Apollo Download Manager won't create: …\" or \"… declares a document type, which Apollo Download Manager refuses: …\" The Metalink file is unsafe: a file name that leaves the folder, or content that could harm this computer Don't use this Metalink file. Ask the site for a correct one \"There is not enough disk space.\" The disk filled up. What was downloaded is kept Free some space, then Retry: the download goes on from where it stopped \"Apollo Download Manager isn't allowed to write to that location.\" The folder stopped accepting writes: its permissions changed, or the drive became read-only Give your user write access again, then Retry"
     },
     {
      "anchor": "torrents",
@@ -14495,7 +14523,7 @@
        [
         {
          "type": "text",
-         "text": "No connection could be made: no Wi-Fi or cable, or the server's name didn't resolve"
+         "text": "No connection could be made: no Wi-Fi or cable, so no way out to the internet"
         }
        ],
        [
@@ -15286,7 +15314,7 @@
     {
      "anchor": "a-download-waits",
      "heading": "A download waits",
-     "text": "What you see What it means What to do Retrying in … or Waiting to retry The download failed in a way worth retrying Nothing: Apollo Download Manager tries again by itself. If it ends as Failed, the message says why Waiting for network No connection could be made: no Wi-Fi or cable, or the server's name didn't resolve Nothing: it continues when the network is back. If the network works and it still waits, check the link and the proxy in Settings, then Retry No data received The server stopped sending Nothing at first: after 30 seconds Apollo Download Manager resets the connection and tries again. If it keeps happening, check your network connection Queued The queue already runs as many downloads as Settings allows (2 by default), or the schedule is outside its hours (the list says Scheduled: … with when it starts), or it has its own start time (Starts …) Wait, or raise Simultaneous downloads (Queue and schedule) Needs its login Apollo Download Manager restarted, and didn't keep the download's login, headers or key Resume it and enter them again. Tick Remember this login next time A notice that the transfer engine isn't running The engine stopped, and the downloads wait Usually nothing: Apollo Download Manager starts it again. If it crashed more than 5 times in 5 minutes, use Restart transfer engine in Settings, About and diagnostics Waiting for peers (a torrent) No one is sharing the torrent right now Wait. A private torrent finds its peers again after a restart only if its trackers were remembered (Torrents)"
+     "text": "What you see What it means What to do Retrying in … or Waiting to retry The download failed in a way worth retrying Nothing: Apollo Download Manager tries again by itself. If it ends as Failed, the message says why Waiting for network No connection could be made: no Wi-Fi or cable, so no way out to the internet Nothing: it continues when the network is back. If the network works and it still waits, check the link and the proxy in Settings, then Retry No data received The server stopped sending Nothing at first: after 30 seconds Apollo Download Manager resets the connection and tries again. If it keeps happening, check your network connection Queued The queue already runs as many downloads as Settings allows (2 by default), or the schedule is outside its hours (the list says Scheduled: … with when it starts), or it has its own start time (Starts …) Wait, or raise Simultaneous downloads (Queue and schedule) Needs its login Apollo Download Manager restarted, and didn't keep the download's login, headers or key Resume it and enter them again. Tick Remember this login next time A notice that the transfer engine isn't running The engine stopped, and the downloads wait Usually nothing: Apollo Download Manager starts it again. If it crashed more than 5 times in 5 minutes, use Restart transfer engine in Settings, About and diagnostics Waiting for peers (a torrent) No one is sharing the torrent right now Wait. A private torrent finds its peers again after a restart only if its trackers were remembered (Torrents)"
     },
     {
      "anchor": "a-download-stopped-and-asks-something",
