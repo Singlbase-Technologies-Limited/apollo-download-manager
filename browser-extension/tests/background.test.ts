@@ -12,6 +12,7 @@ function fakeApi(reply: Reply, settings: unknown = DEFAULT_SETTINGS) {
   let nextWindow = 100;
   const api: ExtApi = {
     selfId: 'self',
+    pausesWhileDeciding: true,
     sendNativeMessage: (_app, msg) => {
       sent.push(msg as Record<string, unknown>);
       return Promise.resolve(reply(msg as Record<string, unknown>));
@@ -159,6 +160,58 @@ describe('background interception', () => {
 
     it('doesn’t take the restarted download again', async () => {
       expect(await createBackground(f.api).onDownloadCreated(item({ byExtensionId: 'self' }))).toBe('ignored');
+    });
+  });
+
+  // #585 (PO decision): in Firefox, the fallback above left an empty file and a .part file, and saved the real file as
+  // "(1)". Firefox's download now runs on while the app decides, and is cancelled only once the app takes it.
+  describe('in a browser that isn’t paused while the app decides (Firefox)', () => {
+    const firefox = (reply: Reply, settings: unknown = DEFAULT_SETTINGS) => {
+      const g = fakeApi(reply, settings);
+      g.api.pausesWhileDeciding = false;
+      return g;
+    };
+
+    it('cancels the browser’s download only once the app takes it', async () => {
+      f = firefox(ok);
+      expect(await createBackground(f.api).onDownloadCreated(item())).toBe('handed-off');
+      expect(f.log).toEqual(['badge:', 'cancel:7', 'erase:7']);
+    });
+
+    it('leaves the browser’s download alone when the app is unavailable', async () => {
+      f = firefox(notRunning);
+      expect(await createBackground(f.api).onDownloadCreated(item())).toBe('fallback');
+      expect(f.log).toEqual(['badge:!']);
+    });
+
+    it('leaves it alone when the prompt is closed, the user chooses the browser, or the prompt can’t open', async () => {
+      const ask = { ...DEFAULT_SETTINGS, mode: 'ask' };
+      f = firefox(ok, ask);
+      let bg = createBackground(f.api);
+      await bg.onDownloadCreated(item());
+      await bg.onWindowRemoved(100);
+      expect(f.log).toEqual([]);
+
+      f = firefox(ok, ask);
+      bg = createBackground(f.api);
+      await bg.onDownloadCreated(item());
+      const id = ([...f.session.keys()][0] ?? '').slice('prompt:'.length);
+      await bg.onPageMessage({ type: 'prompt.decide', id, choice: 'browser' });
+      expect(f.log).toEqual(['close:100']);
+
+      f = firefox(ok, ask);
+      f.api.openPromptWindow = () => Promise.reject(new Error('no window'));
+      expect(await createBackground(f.api).onDownloadCreated(item())).toBe('fallback');
+      expect(f.log).toEqual([]);
+    });
+
+    it('cancels a duplicate without pausing it', async () => {
+      f = firefox(ok);
+      const bg = createBackground(f.api);
+      await bg.onDownloadCreated(item({ id: 1 }));
+      expect(await bg.onDownloadCreated(item({ id: 2 }))).toBe('duplicate');
+      expect(f.log.slice(-2)).toEqual(['cancel:2', 'erase:2']);
+      expect(f.log).not.toContain('pause:2');
     });
   });
 
