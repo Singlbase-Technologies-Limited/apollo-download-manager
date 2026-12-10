@@ -39,6 +39,34 @@ pnpm field kill [app|engine|torrent]   # end a process at once, as a crash does
   - 30 s without a byte while it still shows downloading.
 - **Everything a session writes** goes to `%TEMP%\velocity-field\<date>\`, or `--out`: samples, findings, screenshots, the diagnostics export and the session's notes. Nothing goes into the repository.
 
+## Controlled servers
+
+Some cases need a server that misbehaves on demand. `field-runner` (#576) serves them from `velocity-test-http` on `127.0.0.1` until it's stopped:
+
+```sh
+cargo run -p velocity-test-http --bin field-runner -- --out <folder> [--control <file>]
+```
+
+- **What it writes:** `<folder>/cases.json` lists each case's `id`, `link`, `file`, `size`, `note` and `reference`. The reference is a copy in `<folder>/ref/` of the bytes the download should end as, so the result can be checked with `Get-FileHash` or `sha256sum`. The runner also prints the same list.
+- **Commands, one per line,** on standard input or appended to the `--control` file (for a runner started in the background):
+  - `stop <id>`: stop the case's server.
+  - `start <id>`: start it again on the same port.
+  - `change <id>`: serve the case's next version of the file, on the same port.
+  - `list`: show each case's state.
+  - `quit`: stop the runner.
+- **The cases:**
+  - Ranges: ignored (C01); a first answer shorter than its length (C02); a malformed `Content-Range` (C12); 416 past the end (C05, after `change`).
+  - A file that changes while paused or during the download (C03, C04, with `change`).
+  - Error answers: 429 with `Retry-After` (C06), 500 (C07), 503 (C08).
+  - Broken connections: a stalled range (C09), cut ranges (C10), connections closed unanswered (C11), and a server stopped and started (C19).
+  - A redirect loop (C13), a Basic login (C15), and a refused header (C16).
+  - A plain file for a wrong checksum (C17), and unsafe `Content-Disposition` names (C18, C18b).
+  - A second connection refused (C20), a per-connection limit (C21), and a chunked answer without a length (C22).
+  - Announced mirrors, one with another file (C23); one corrupt byte (C24); any file (C25).
+  - A Metalink set (M06), and an FTP transfer cut at 40% (F12).
+- **Each case lists only its own file.** Most share the name `file.bin`, so give each its own folder.
+- **Test code:** it trusts its caller and isn't hardened. It listens on `127.0.0.1` only.
+
 ## Keeping it safe
 
 - **The debugging port** listens on `127.0.0.1` only, and only while an app started by `pnpm field start` runs. While it's open, any program on this PC can control the app, so sessions run only with the PO's knowledge. Quit the app when the session ends. The installed app and its configuration are never changed.

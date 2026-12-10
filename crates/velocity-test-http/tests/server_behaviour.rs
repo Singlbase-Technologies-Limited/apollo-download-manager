@@ -493,3 +493,100 @@ fn corrupts_one_byte_once_then_serves_it_as_it_is() {
     assert_eq!(r.body, data, "only once");
     assert!(s.counters().corrupted);
 }
+
+#[test]
+fn asks_for_a_basic_login_and_serves_the_file_to_the_right_one() {
+    // #576: the field runner's case C15.
+    let (s, data) = server_with(ServerOptions {
+        login: Some(("user".into(), "pass".into())),
+        ..ServerOptions::default()
+    });
+    let mut stream = connect(&s);
+    let r = request(&mut stream, "GET", "/file.bin", &[]);
+    assert_eq!(r.status, 401);
+    assert_eq!(r.header("WWW-Authenticate"), Some("Basic realm=\"field\""));
+    // "user:wrong"
+    let r = request(
+        &mut stream,
+        "GET",
+        "/file.bin",
+        &[("Authorization", "Basic dXNlcjp3cm9uZw==")],
+    );
+    assert_eq!(r.status, 401);
+    // "user:pass"
+    let r = request(
+        &mut stream,
+        "GET",
+        "/file.bin",
+        &[("Authorization", "Basic dXNlcjpwYXNz")],
+    );
+    assert_eq!((r.status, r.body), (200, data));
+}
+
+#[test]
+fn refuses_a_request_that_carries_a_given_header() {
+    // #576: the field runner's case C16.
+    let (s, data) = server_with(ServerOptions {
+        refuse_header: Some(("X-Field-Test".into(), 400)),
+        ..ServerOptions::default()
+    });
+    let mut stream = connect(&s);
+    let r = request(&mut stream, "GET", "/file.bin", &[("x-field-test", "1")]);
+    assert_eq!((r.status, r.body.len()), (400, 0));
+    let r = request(&mut stream, "GET", "/file.bin", &[]);
+    assert_eq!((r.status, r.body), (200, data));
+}
+
+#[test]
+fn sends_the_whole_file_chunked_without_a_length_whatever_the_range() {
+    // #576: the field runner's case C22, a file of unknown length.
+    let (s, data) = server_with(ServerOptions {
+        chunked_whole: true,
+        ..ServerOptions::default()
+    });
+    let mut stream = connect(&s);
+    stream
+        .write_all(b"GET /file.bin HTTP/1.1\r\nHost: 127.0.0.1\r\nRange: bytes=500-\r\nConnection: close\r\n\r\n")
+        .unwrap();
+    let mut raw = Vec::new();
+    stream.read_to_end(&mut raw).unwrap();
+    let split = raw.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    let head = String::from_utf8_lossy(&raw[..split]).to_ascii_lowercase();
+    assert!(head.starts_with("http/1.1 200"), "{head}");
+    assert!(head.contains("transfer-encoding: chunked"), "{head}");
+    assert!(!head.contains("content-length"), "{head}");
+    assert!(!head.contains("accept-ranges"), "{head}");
+    // Decode the chunks.
+    let mut body = Vec::new();
+    let mut rest = &raw[split + 4..];
+    loop {
+        let eol = rest.windows(2).position(|w| w == b"\r\n").unwrap();
+        let size =
+            usize::from_str_radix(std::str::from_utf8(&rest[..eol]).unwrap().trim(), 16).unwrap();
+        rest = &rest[eol + 2..];
+        if size == 0 {
+            break;
+        }
+        body.extend_from_slice(&rest[..size]);
+        rest = &rest[size + 2..];
+    }
+    assert_eq!(body, data);
+}
+
+#[test]
+fn starts_again_on_the_address_it_had() {
+    // #576: the field runner stops a case's server and brings it back on the same port (C19).
+    let (s, data) = server_with(ServerOptions::default());
+    let addr = s.addr();
+    drop(s);
+    assert!(TcpStream::connect(addr).is_err(), "stopped");
+    let s = TestServer::start_on(
+        addr,
+        vec![("file.bin".into(), data.clone())],
+        ServerOptions::default(),
+    )
+    .expect("the port is free again");
+    assert_eq!(s.addr(), addr);
+    let r = request(&mut connect(&s), "GET", "/file.bin", &[]);
+    assert_eq!((r.status, r.body), (200, data));
+}

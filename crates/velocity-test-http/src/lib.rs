@@ -118,6 +118,15 @@ pub struct ServerOptions {
     /// The network goes away part way: the first GET's answer is cut after `after` body bytes,
     /// then the next `drops` requests are closed unanswered, then the server answers again (#317).
     pub outage: Option<Outage>,
+    /// The only Basic login (user name, password) a file request is answered with; any other, or
+    /// none, gets `401` with `WWW-Authenticate: Basic realm="field"` (#576).
+    pub login: Option<(String, String)>,
+    /// A request that carries this header, compared without case, gets this status and an empty
+    /// body, the way a server that refuses an unknown header does (#576).
+    pub refuse_header: Option<(String, u16)>,
+    /// Ignores `Range` and sends every file as a `200` with `Transfer-Encoding: chunked`, without
+    /// `Content-Length` or `Accept-Ranges`: a file of unknown length (#576).
+    pub chunked_whole: bool,
 }
 
 /// See [`ServerOptions::request_pace`].
@@ -310,6 +319,20 @@ impl TestServer {
     /// Serves `files` (name, bytes) at `/<name>`.
     pub fn start(files: Vec<(String, Vec<u8>)>, options: ServerOptions) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind 127.0.0.1:0");
+        Self::serve(listener, files, options)
+    }
+
+    /// [`TestServer::start`] on `addr`, such as the address a stopped server had, so its links
+    /// work again (#576). Fails when the address is taken.
+    pub fn start_on(
+        addr: SocketAddr,
+        files: Vec<(String, Vec<u8>)>,
+        options: ServerOptions,
+    ) -> std::io::Result<Self> {
+        Ok(Self::serve(TcpListener::bind(addr)?, files, options))
+    }
+
+    fn serve(listener: TcpListener, files: Vec<(String, Vec<u8>)>, options: ServerOptions) -> Self {
         let addr = listener.local_addr().expect("local address");
         let files: Arc<HashMap<String, Arc<Vec<u8>>>> =
             Arc::new(files.into_iter().map(|(n, d)| (n, Arc::new(d))).collect());
@@ -742,6 +765,28 @@ fn serve_connection(
             }
             continue;
         }
+        if let Some((name, status)) = options.refuse_header.as_ref() {
+            if req.header(name).is_some() {
+                let _ = out.write_all(status_head(*status, None).as_bytes());
+                if close {
+                    return;
+                }
+                continue;
+            }
+        }
+        if let Some((user, password)) = options.login.as_ref() {
+            let expected = format!("Basic {}", base64(format!("{user}:{password}").as_bytes()));
+            if req.header("Authorization") != Some(expected.as_str()) {
+                let _ = out.write_all(
+                    b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"field\"\r\n\
+                      Content-Length: 0\r\n\r\n",
+                );
+                if close {
+                    return;
+                }
+                continue;
+            }
+        }
         let Some(data) = files.get(req.path.trim_start_matches('/')) else {
             let _ = out.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
             if close {
@@ -755,7 +800,11 @@ fn serve_connection(
             None => (&**data, &options.file_headers),
         };
         let range = req.header("Range").and_then(parse_range);
-        let mode = options.range_mode;
+        let mode = if options.chunked_whole {
+            RangeMode::Ignore
+        } else {
+            options.range_mode
+        };
         let fault = takes_fault(mode, range, counters);
         let served = Served {
             data,
@@ -788,6 +837,16 @@ fn serve_connection(
             let mut payload = body.to_vec();
             payload.resize(body.len() + over as usize, 0);
             if head || write_chunked(&mut out, &payload, counters).is_err() {
+                return;
+            }
+            continue;
+        }
+        if options.chunked_whole {
+            let header = format!("HTTP/1.1 {status}\r\nTransfer-Encoding: chunked\r\n{extra}\r\n");
+            if out.write_all(header.as_bytes()).is_err()
+                || (!head && write_chunked(&mut out, body, counters).is_err())
+                || close
+            {
                 return;
             }
             continue;
@@ -1079,6 +1138,15 @@ pub(crate) fn answer<'a>(
         headers,
         body,
     }
+}
+
+/// Standard base64 with `=` padding, as a `Basic` login sends it.
+fn base64(bytes: &[u8]) -> String {
+    let mut s = String::from_utf8(leaks::base64(bytes)).expect("base64 is ASCII");
+    while !s.len().is_multiple_of(4) {
+        s.push('=');
+    }
+    s
 }
 
 /// Writes `body` with chunked transfer coding, in 16 KiB chunks.
