@@ -455,6 +455,43 @@ fn a_host_that_does_not_resolve_fails_as_transient() {
     assert!(!part_of(&dest).exists());
 }
 
+/// #587: a server that refuses the connection was reached, so the network works. The download
+/// fails after its retries; it isn't marked as no network, which would make it wait forever.
+#[test]
+fn a_refused_connection_fails_without_being_marked_as_no_network() {
+    // A port nobody listens on: bound, then let go.
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let dir = Dir::new("refused");
+    let dest = dir.file("out.bin");
+    let options = DownloadOptions {
+        retry: RetryPolicy {
+            failures_in_a_row: 2,
+            ..FAST
+        },
+        ..OPTIONS
+    };
+    match run(
+        &format!("http://127.0.0.1:{port}/f.bin"),
+        &dest,
+        options,
+        &Control::default(),
+    ) {
+        Err(DownloadError::Unreachable(e)) => {
+            assert!(
+                !e.no_network,
+                "a refused connection isn't no network: {e:?}"
+            );
+            assert_eq!(e.class, FailureClass::Transient, "{e:?}");
+        }
+        other => panic!("expected an unreachable server, got {other:?}"),
+    }
+    assert!(!part_of(&dest).exists());
+}
+
 #[test]
 fn a_404_is_permanent_with_its_message_and_never_retried() {
     let (s, _) = serve(ServerOptions::default());

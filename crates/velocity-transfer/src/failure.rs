@@ -248,15 +248,16 @@ fn host_key_failure(problem: HostKeyProblem) -> TransferError {
 }
 
 /// `error`, marked by what its kind means for the app. Made by having no network when no
-/// connection could be made (#318): the name didn't resolve, or the connection was refused or
-/// timed out; a connection cut after it was made isn't, as the engine's own retries ride that out
-/// (#317). A refused login, when the server refused it (#249).
+/// connection could be made (#318): the name didn't resolve, this computer had no route, or the
+/// connection timed out. A connection the server refused isn't (#587): the server was reached, so
+/// the network works, and waiting for it would never end; the engine's retries and then a plain
+/// failure follow. Nor is a connection cut after it was made, as the engine's own retries ride
+/// that out (#317). A refused login, when the server refused it (#249).
 fn marked(kind: CurlFailure, error: TransferError) -> TransferError {
     match kind {
-        CurlFailure::Resolve
-        | CurlFailure::Connect
-        | CurlFailure::NoNetwork
-        | CurlFailure::Timeout => error.with_no_network(),
+        CurlFailure::Resolve | CurlFailure::NoNetwork | CurlFailure::Timeout => {
+            error.with_no_network()
+        }
         // The server refused the login: the app asks for another (#249).
         CurlFailure::LoginDenied => error.with_login_required(),
         _ => error,
@@ -473,7 +474,9 @@ mod tests {
     }
 
     /// #318: a failure because no connection could be made says so, for HTTP, FTP and SFTP alike,
-    /// so the download can wait for the network. Every other failure doesn't.
+    /// so the download can wait for the network. Every other failure doesn't: a server that
+    /// refused the connection was reached, so the network works and waiting for it would never
+    /// end (#587).
     #[test]
     fn only_a_connection_that_could_not_be_made_is_marked_as_no_network() {
         let curl = |kind| {
@@ -483,20 +486,22 @@ mod tests {
                 message: "x".to_owned(),
             })
         };
+        let sftp = |kind| {
+            fetch_failure(FetchError::Sftp {
+                kind,
+                message: "x".to_owned(),
+            })
+        };
         for kind in [
             CurlFailure::Resolve,
-            CurlFailure::Connect,
             CurlFailure::NoNetwork,
             CurlFailure::Timeout,
         ] {
             assert!(curl(kind).no_network, "{kind:?}");
-            let sftp = fetch_failure(FetchError::Sftp {
-                kind,
-                message: "x".to_owned(),
-            });
-            assert!(sftp.no_network, "SFTP {kind:?}");
+            assert!(sftp(kind).no_network, "SFTP {kind:?}");
         }
         for (case, kind) in [
+            CurlFailure::Connect,
             CurlFailure::Interrupted,
             CurlFailure::TlsHandshake,
             CurlFailure::Certificate(CertificateProblem::Other),
@@ -511,6 +516,7 @@ mod tests {
         {
             // The case's place in the list, not the kind itself, names it (CodeQL reads a certificate as a secret).
             assert!(!curl(kind).no_network, "case {case}");
+            assert!(!sftp(kind).no_network, "SFTP case {case}");
         }
         assert!(!status_failure(404).unwrap().no_network);
     }
