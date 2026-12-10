@@ -234,6 +234,15 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
     if (first) toast.error(`The login wasn’t remembered: ${first}`);
   };
 
+  /** Keeps the user name of each download just added in memory, for its login window (#592). */
+  const keepUserNames = (results: AddResult[], userName: string) => {
+    const { keepUserName } = useUiStore.getState();
+    for (const r of results) {
+      const ids = r.outcome.kind === 'added' ? [r.outcome.id] : r.outcome.kind === 'metalinkAdded' ? r.outcome.ids : [];
+      for (const id of ids) keepUserName(id, userName);
+    }
+  };
+
   /** Saves the trackers of each torrent just added in the system keychain (#472); a refusal is said, and the torrents stay. */
   const rememberTrackersOf = async (results: AddResult[]) => {
     const added = results.flatMap((r) => (r.outcome.kind === 'added' ? [r.outcome.id] : []));
@@ -252,6 +261,7 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
       if (req.links.some((l) => linkKind(l) === 'magnet') && results.some((r) => r.outcome.kind === 'added')) useTipStore.getState().request('chooseMagnetFiles');
       // A link from the browser confirmed here: the 3rd of a session asks for the tip to skip this dialog (#546).
       else if (req.fromBrowser && results.some((r) => r.outcome.kind === 'added')) useTipStore.getState().browserLinkAdded();
+      if (req.credentials) keepUserNames(results, req.credentials.userName);
       if (remember && hasLogin(req)) await rememberLogins(results);
       if (rememberTrackers && torrentMode) await rememberTrackersOf(results);
       const next = sortOutcome(results, req, addedBefore);

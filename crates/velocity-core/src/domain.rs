@@ -118,8 +118,9 @@ pub struct TransferError {
     /// errors stored before it existed.
     #[serde(default)]
     pub detail: Option<String>,
-    /// The server refused the login (#249): HTTP's `401`, FTP's or SFTP's refused login. The app
-    /// then asks the user for another user name, password or key, and retries with it. A file the
+    /// The server refused the login (#249): HTTP's `401`, FTP's or SFTP's refused login; or the
+    /// SSH key couldn't be opened, as with a wrong passphrase (#592). The app then asks the user
+    /// for another user name, password, key or passphrase, and retries with it. A file the
     /// user may not read isn't one, nor is a proxy's login (Settings, Proxy). False otherwise;
     /// absent in errors stored before it existed.
     #[serde(default)]

@@ -28,7 +28,8 @@ export function LoginDialog() {
 
 function LoginForm({ request, onClose }: { request: LoginRequest; onClose: () => void }) {
   const download = useDownloadsStore((s) => s.snapshot?.downloads.find((d) => d.id === request.id));
-  const [userName, setUserName] = useState('');
+  // The user name typed before for this download, in the Add dialog or here (#592); the password never is.
+  const [userName, setUserName] = useState(() => useUiStore.getState().userNames[request.id] ?? '');
   const [password, setPassword] = useState('');
   const [keyPath, setKeyPath] = useState('');
   const [passphrase, setPassphrase] = useState('');
@@ -37,7 +38,8 @@ function LoginForm({ request, onClose }: { request: LoginRequest; onClose: () =>
   const [sending, setSending] = useState(false);
   const [remember, setRemember] = useState(false);
   const sftp = download?.kind === 'sftp';
-  // The server refused the login it had (#249), rather than a restart losing it (#59).
+  // The login it had failed (#249): the server refused it, or its key couldn't be opened (#592); rather than a
+  // restart losing it (#59).
   const refused = download?.status === 'failed' && download.error?.loginRequired === true;
   const name = download ? displayName(download) : 'this download';
   const headers = parseHeaders(headersText);
@@ -56,6 +58,7 @@ function LoginForm({ request, onClose }: { request: LoginRequest; onClose: () =>
     if (headers.error) return;
     setSending(true);
     setError(null);
+    useUiStore.getState().keepUserName(request.id, userName);
     try {
       await api.setDownloadLogin(request.id, {
         credentials: userName || password ? { userName, password } : null,
@@ -97,7 +100,8 @@ function LoginForm({ request, onClose }: { request: LoginRequest; onClose: () =>
       <div className="space-y-3">
         {refused ? (
           <p role="status" className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning">
-            The server refused the login. Check the user name and password, then try again.
+            {/* The download's own reason: a refused login, or a key that couldn't be opened here (#592). */}
+            {download.error?.message}
           </p>
         ) : null}
         <div className="grid grid-cols-2 gap-3">

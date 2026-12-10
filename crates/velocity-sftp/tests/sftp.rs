@@ -246,9 +246,10 @@ fn an_encrypted_key_logs_in_with_its_passphrase_and_not_without() {
         FetchRequest::get(server.url("f.bin")),
         options(Some("wrong")),
     );
+    // #592: the key couldn't be opened here; the server never saw it, so it didn't refuse it.
     assert_eq!(
         kind(&wrong.done),
-        CurlFailure::LoginDenied,
+        CurlFailure::KeyUnreadable,
         "{:?}",
         wrong.done
     );

@@ -40,6 +40,9 @@ interface UiState {
   addDialog: { open: boolean; prefill: AddPrefill | null };
   /** A download that came back without its login, and what to do once it is given again (#59). */
   loginRequest: LoginRequest | null;
+  /** The user name last typed for each download, in the Add dialog or the login window, so the login window opens with it
+   *  (#592). In memory only, as the PO decided: never saved, sent or shown in the list; empty again after a restart. */
+  userNames: Record<string, string>;
   /** The torrent whose files are being chosen (#63). */
   chooseFilesId: string | null;
   /** The download whose own start time is being chosen (#350). */
@@ -64,6 +67,7 @@ interface UiState {
   closeAdd: () => void;
   askLogin: (request: LoginRequest) => void;
   closeLogin: () => void;
+  keepUserName: (id: string, userName: string) => void;
   openChooseFiles: (id: string) => void;
   openStartAt: (id: string) => void;
   closeStartAt: () => void;
@@ -97,6 +101,7 @@ export const useUiStore = create<UiState>((set) => ({
   detailsId: null,
   addDialog: { open: false, prefill: null },
   loginRequest: null,
+  userNames: {},
   chooseFilesId: null,
   startAtId: null,
   newLinkId: null,
@@ -114,6 +119,7 @@ export const useUiStore = create<UiState>((set) => ({
   closeAdd: () => { set({ addDialog: { open: false, prefill: null } }); },
   askLogin: (loginRequest) => { set({ loginRequest }); },
   closeLogin: () => { set({ loginRequest: null }); },
+  keepUserName: (id, userName) => { set((s) => ({ userNames: { ...s.userNames, [id]: userName } })); },
   openChooseFiles: (chooseFilesId) => { set({ chooseFilesId }); },
   openStartAt: (startAtId) => { set({ startAtId }); },
   closeStartAt: () => { set({ startAtId: null }); },

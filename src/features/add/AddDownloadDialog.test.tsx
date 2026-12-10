@@ -56,7 +56,7 @@ beforeEach(() => {
     configurable: true,
     value: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
   });
-  useUiStore.setState({ view: 'all', categoryFilter: null, layout: { ...DEFAULT_LAYOUT }, addDialog: { open: false, prefill: null } });
+  useUiStore.setState({ view: 'all', categoryFilter: null, layout: { ...DEFAULT_LAYOUT }, addDialog: { open: false, prefill: null }, loginRequest: null, userNames: {} });
   useDownloadsStore.setState({ snapshot: null, error: null });
 });
 
@@ -325,6 +325,26 @@ describe('the Add download dialog', () => {
       credentials: { userName: 'me', password: '' },
       sshKey: { path: '/home/user/.ssh/id_ed25519', passphrase: null },
     });
+  });
+
+  // #592 (PO decision: in memory only): the login window keeps the user name typed here.
+  it('fills the login window with the user name typed here', async () => {
+    const user = userEvent.setup();
+    installFakeBackend({ chosenKey: '/home/user/.ssh/id_ed25519' });
+    renderApp();
+    const dialog = await openDialog(user);
+    await paste(user, within(dialog).getByRole('textbox', { name: 'Links' }), 'sftp://files.example/a.tar');
+    await user.type(within(dialog).getByRole('textbox', { name: 'User name' }), 'me');
+    await user.click(within(dialog).getByRole('button', { name: 'Choose a key' }));
+    await waitFor(() => { expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'SSH private key' }).value).toBe('/home/user/.ssh/id_ed25519'); });
+    await user.click(within(dialog).getByRole('button', { name: 'Start download' }));
+    await waitFor(() => { expect(screen.queryByRole('dialog', { name: 'Add download' })).toBeNull(); });
+    const added = record({ id: 'd-100', kind: 'sftp', fileName: 'a.tar', status: 'downloading' });
+    await act(() => emit('downloads-snapshot', { ...emptySnapshot(), downloads: [added] }));
+    const keyError = { class: 'permanent' as const, httpStatus: null, message: 'The SSH key couldn’t be opened. Check the key passphrase, and that the file is a private key.', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: true };
+    await act(() => emit('downloads-snapshot', { ...emptySnapshot(), downloads: [{ ...added, status: 'failed', error: keyError }] }));
+    const login = await screen.findByRole('dialog', { name: 'Log in to download' });
+    expect(within(login).getByLabelText<HTMLInputElement>('User name').value).toBe('me');
   });
 
   it('keeps the login fields of other links in Advanced options', async () => {

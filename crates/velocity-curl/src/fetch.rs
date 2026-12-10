@@ -363,6 +363,10 @@ pub enum CurlFailure {
     /// The server refused the login: FTP's `530` (#51), or SFTP's authentication (#53). A new
     /// user name, password or key may help, so the app asks for one (#249).
     LoginDenied,
+    /// The SSH private key couldn't be opened on this computer: a wrong passphrase, or a file
+    /// that isn't a private key (#592). The server never saw it, so it didn't refuse the login;
+    /// the app still asks for another, to type the passphrase again.
+    KeyUnreadable,
     /// The login worked, or none was needed, but this user may not read the file: FTP's refused
     /// access, SFTP's permission denied. A new password won't help.
     AccessDenied,
