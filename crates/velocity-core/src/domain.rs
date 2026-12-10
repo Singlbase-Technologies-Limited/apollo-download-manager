@@ -105,8 +105,9 @@ pub struct TransferError {
     /// errors stored before it existed.
     #[serde(default)]
     pub confirm: Option<Box<Confirm>>,
-    /// No connection could be made (#318): the name didn't resolve, or the connection was refused
-    /// or timed out. The download then waits for the network instead of failing, when the user's
+    /// No connection could be made (#318): the name didn't resolve, this computer had no route, or
+    /// the connection timed out. A connection the server refused isn't, as the network works
+    /// (#587). The download then waits for the network instead of failing, when the user's
     /// setting allows it. False otherwise; absent in errors stored before it existed.
     #[serde(default)]
     pub no_network: bool,

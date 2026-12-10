@@ -475,12 +475,22 @@ pub(crate) fn failure(kind: CurlFailure, message: impl Into<String>) -> FetchErr
     }
 }
 
+/// Whether an OS error says this computer has no route to the server, as libcurl's no-route
+/// errors do for HTTP and FTP (#335): a network that is down or unreachable, unlike a server
+/// that refused the connection (#587).
+pub(crate) fn no_route(kind: std::io::ErrorKind) -> bool {
+    use std::io::ErrorKind::{HostUnreachable, NetworkDown, NetworkUnreachable};
+    matches!(kind, NetworkUnreachable | HostUnreachable | NetworkDown)
+}
+
 /// What kind of failure a russh error is.
 fn russh_failure(e: &russh::Error) -> FetchError {
     let kind = match e {
         russh::Error::IO(io) if io.kind() == std::io::ErrorKind::ConnectionRefused => {
             CurlFailure::Connect
         }
+        // No route from this computer: the download may wait for the network (#318, #587).
+        russh::Error::IO(io) if no_route(io.kind()) => CurlFailure::NoNetwork,
         russh::Error::IO(_)
         | russh::Error::Disconnect
         | russh::Error::HUP
@@ -539,6 +549,26 @@ mod tests {
         let v6 = target("sftp://[::1]:2200/f").unwrap();
         assert_eq!((v6.host.as_str(), v6.port), ("::1", 2200));
         assert_eq!(target("sftp://[::1]/f").unwrap().port, 22);
+    }
+
+    /// #587: a server that refuses the connection was reached, so the network works; a network
+    /// that can't reach the server at all is no network, which the download waits for (#318).
+    #[test]
+    fn a_refused_connection_is_told_from_no_route_to_the_server() {
+        use std::io::{Error, ErrorKind};
+        let kind = |io: ErrorKind| match russh_failure(&russh::Error::IO(Error::from(io))) {
+            FetchError::Sftp { kind, .. } => kind,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(kind(ErrorKind::ConnectionRefused), CurlFailure::Connect);
+        for io in [
+            ErrorKind::NetworkUnreachable,
+            ErrorKind::HostUnreachable,
+            ErrorKind::NetworkDown,
+        ] {
+            assert_eq!(kind(io), CurlFailure::NoNetwork, "{io:?}");
+        }
+        assert_eq!(kind(ErrorKind::ConnectionReset), CurlFailure::Interrupted);
     }
 
     fn kind(e: russh_sftp::client::error::Error) -> CurlFailure {

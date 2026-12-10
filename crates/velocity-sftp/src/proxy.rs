@@ -30,10 +30,13 @@ pub(crate) async fn tunnel(
     let mut stream = TcpStream::connect((proxy_host, proxy.port))
         .await
         .map_err(|e| {
-            failure(
-                CurlFailure::Connect,
-                format!("the proxy {}: {e}", proxy.host),
-            )
+            // No route to the proxy is no network; a proxy that refused is reachable (#587).
+            let kind = if crate::client::no_route(e.kind()) {
+                CurlFailure::NoNetwork
+            } else {
+                CurlFailure::Connect
+            };
+            failure(kind, format!("the proxy {}: {e}", proxy.host))
         })?;
     match proxy.kind {
         ProxyKind::Socks5 => socks5(&mut stream, proxy, host, port).await?,
