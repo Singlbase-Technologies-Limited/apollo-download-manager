@@ -166,6 +166,107 @@ pub fn extension_of(name: &str) -> Option<String> {
     (!stem.is_empty() && !ext.is_empty() && !ext.contains(' ')).then(|| ext.to_ascii_lowercase())
 }
 
+/// The extension each media type gives a name that has none (#605): common types only, programs
+/// included as browsers do (PO decision). `application/octet-stream` and unknown types give none.
+const EXTENSIONS_BY_MEDIA_TYPE: &[(&str, &str)] = &[
+    // Archives and disk images
+    ("application/zip", "zip"),
+    ("application/x-zip-compressed", "zip"),
+    ("application/gzip", "gz"),
+    ("application/x-gzip", "gz"),
+    ("application/x-tar", "tar"),
+    ("application/x-bzip2", "bz2"),
+    ("application/x-xz", "xz"),
+    ("application/zstd", "zst"),
+    ("application/x-7z-compressed", "7z"),
+    ("application/vnd.rar", "rar"),
+    ("application/x-rar-compressed", "rar"),
+    ("application/x-iso9660-image", "iso"),
+    ("application/x-apple-diskimage", "dmg"),
+    // Packages and programs
+    ("application/vnd.debian.binary-package", "deb"),
+    ("application/x-rpm", "rpm"),
+    ("application/vnd.android.package-archive", "apk"),
+    ("application/vnd.microsoft.portable-executable", "exe"),
+    ("application/x-msdownload", "exe"),
+    ("application/x-msdos-program", "exe"),
+    ("application/x-msi", "msi"),
+    ("application/x-ms-installer", "msi"),
+    // Documents and text
+    ("application/pdf", "pdf"),
+    ("application/epub+zip", "epub"),
+    ("application/msword", "doc"),
+    (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "docx",
+    ),
+    ("application/vnd.ms-excel", "xls"),
+    (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "xlsx",
+    ),
+    ("application/vnd.ms-powerpoint", "ppt"),
+    (
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "pptx",
+    ),
+    ("application/vnd.oasis.opendocument.text", "odt"),
+    ("application/vnd.oasis.opendocument.spreadsheet", "ods"),
+    ("application/json", "json"),
+    ("application/xml", "xml"),
+    ("text/xml", "xml"),
+    ("text/plain", "txt"),
+    ("text/html", "html"),
+    ("text/csv", "csv"),
+    ("text/markdown", "md"),
+    ("application/x-bittorrent", "torrent"),
+    ("application/metalink4+xml", "meta4"),
+    // Images
+    ("image/png", "png"),
+    ("image/jpeg", "jpg"),
+    ("image/gif", "gif"),
+    ("image/webp", "webp"),
+    ("image/avif", "avif"),
+    ("image/svg+xml", "svg"),
+    ("image/bmp", "bmp"),
+    ("image/tiff", "tif"),
+    ("image/heic", "heic"),
+    ("image/x-icon", "ico"),
+    ("image/vnd.microsoft.icon", "ico"),
+    // Audio and video
+    ("audio/mpeg", "mp3"),
+    ("audio/ogg", "ogg"),
+    ("audio/opus", "opus"),
+    ("audio/wav", "wav"),
+    ("audio/x-wav", "wav"),
+    ("audio/flac", "flac"),
+    ("audio/aac", "aac"),
+    ("audio/mp4", "m4a"),
+    ("video/mp4", "mp4"),
+    ("video/webm", "webm"),
+    ("video/x-matroska", "mkv"),
+    ("video/quicktime", "mov"),
+    ("video/x-msvideo", "avi"),
+    ("video/mpeg", "mpg"),
+    ("video/ogg", "ogv"),
+];
+
+/// `name` with the extension its media type gives (`application/zip` gives `.zip`), when it has
+/// none (#605). `media_type` is lowercase without parameters. A name with an extension, or a type
+/// that gives none, is kept as it is; the longer name is shortened like any other.
+pub fn with_extension_for(name: &str, media_type: &str) -> String {
+    let extension = EXTENSIONS_BY_MEDIA_TYPE
+        .iter()
+        .find(|(kind, _)| *kind == media_type)
+        .map(|(_, extension)| extension);
+    match extension {
+        Some(extension) if extension_of(name).is_none() => {
+            sanitize_file_name(&format!("{name}.{extension}"))
+        }
+        _ => name.to_owned(),
+    }
+}
+
 /// The name to save a link under before asking the server: the link's last path segment, but only
 /// when it has an extension that isn't a server script's. `/files/12345` and `/download.php?id=3`
 /// give `None`, so the server's name is used (`Content-Disposition`, then the final URL).
@@ -449,6 +550,44 @@ mod tests {
         assert_eq!(extension_of("noext"), None);
         assert_eq!(extension_of("a."), None);
         assert_eq!(extension_of("a.b c"), None);
+    }
+
+    #[test]
+    fn a_name_without_an_extension_gets_the_one_its_type_gives() {
+        // #605, as browsers do: a name with an extension is never changed (PO decision).
+        let cases = [
+            ("__down", "application/zip", "__down.zip"),
+            ("webp", "image/webp", "webp.webp"),
+            ("report", "application/pdf", "report.pdf"),
+            ("photo", "image/jpeg", "photo.jpg"),
+            (
+                "setup",
+                "application/vnd.microsoft.portable-executable",
+                "setup.exe",
+            ),
+            ("setup", "application/x-msdownload", "setup.exe"),
+            ("installer", "application/x-msi", "installer.msi"),
+            ("a.bin", "application/zip", "a.bin"),
+            ("a.tar.gz", "application/gzip", "a.tar.gz"),
+            ("blob", "application/octet-stream", "blob"),
+            ("blob", "application/x-unknown-thing", "blob"),
+            ("ubuntu", "application/x-iso9660-image", "ubuntu.iso"),
+        ];
+        for (name, media_type, want) in cases {
+            assert_eq!(
+                with_extension_for(name, media_type),
+                want,
+                "{name} {media_type}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_added_extension_never_makes_the_name_too_long() {
+        let name = "a".repeat(MAX_FILE_NAME_BYTES);
+        let named = with_extension_for(&name, "application/zip");
+        assert!(named.len() <= MAX_FILE_NAME_BYTES, "{}", named.len());
+        assert!(named.ends_with(".zip"), "{named}");
     }
 
     #[test]
