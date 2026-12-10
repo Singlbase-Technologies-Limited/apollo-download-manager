@@ -12,7 +12,9 @@ use velocity_core::transfer::{
     Checkpoint, DirectTransfer, Limits, Resume, TransferEvent, TransferId, TransferSnapshot,
     TransferSpec, CHECKPOINT_FORMAT,
 };
-use velocity_test_http::{seeded_bytes, AnsweringLimit, Freeze, Outage, ServerOptions, TestServer};
+use velocity_test_http::{
+    seeded_bytes, AnsweringLimit, FirstStatuses, Freeze, Outage, ServerOptions, TestServer, Trickle,
+};
 use velocity_transfer::engine::InProcessEngine;
 use velocity_transfer::retry::RetryPolicy;
 
@@ -205,17 +207,47 @@ fn every_retry_says_why() {
             messages.push(error.message.clone());
         }
     }
-    // Each says which try comes next, of the 5 a start makes; the field test's log counted
-    // retries one way and the engine's message another (#245).
+    // Each says which try comes next, of all the download makes: 5 in each of its 3 starts (#245;
+    // one running count, PO decision on #597).
     assert_eq!(messages.len(), 2, "{messages:?}");
     assert!(
-        messages[0].ends_with(" Trying again (2 of 5)."),
+        messages[0].ends_with(" Trying again (2 of 15)."),
         "{messages:?}"
     );
     assert!(
-        messages[1].ends_with(" Trying again (3 of 5)."),
+        messages[1].ends_with(" Trying again (3 of 15)."),
         "{messages:?}"
     );
+}
+
+#[test]
+fn one_count_runs_on_across_the_restarts() {
+    // #597 (campaign H67): two counters, a start's "Trying again (n of 5)" and the restart's
+    // "Retrying automatically (n of 2)", so "2 of 2" was followed by "2 of 5". One count of
+    // every try the download makes, across its starts (PO decision).
+    let (s, _) = serve(ServerOptions {
+        drop_first: 1000,
+        ..ServerOptions::default()
+    });
+    let dir = Dir::new("one-count");
+    let dest = dir.0.join("out.bin");
+    let mut engine = engine(FAST);
+    let events = engine.subscribe();
+    let id = engine.add(spec(s.url("f.bin"), dest.clone(), 1)).unwrap();
+    let seen = snapshots_until(&events, id, finished);
+    let mut messages: Vec<String> = Vec::new();
+    for s in seen.iter().filter(|s| s.status == DownloadStatus::Retrying) {
+        let m = s.error.as_ref().expect("a reason").message.clone();
+        if messages.last() != Some(&m) {
+            messages.push(m);
+        }
+    }
+    let total = FAST.failures_in_a_row * (1 + FAST.download_retries);
+    let expected: Vec<String> = (2..=total)
+        .map(|n| format!("The connection was interrupted. Trying again ({n} of {total})."))
+        .collect();
+    assert_eq!(messages, expected);
+    assert_eq!(seen.last().unwrap().status, DownloadStatus::Failed);
 }
 
 #[test]
@@ -246,7 +278,8 @@ fn a_server_that_is_never_reached_is_not_started_again() {
     assert!(
         waits
             .iter()
-            .all(|(_, why)| !why.as_deref().unwrap_or("").contains("automatically")),
+            // A restart would say the next start's first try: "Trying again (6 of 15)." (#597).
+            .all(|(_, why)| !why.as_deref().unwrap_or("").contains("(6 of")),
         "started again: {waits:?}"
     );
     let mut times: Vec<_> = waits.iter().map(|(at, _)| *at).collect();
@@ -280,7 +313,7 @@ fn a_failed_download_is_started_again_and_finishes() {
             s.status == DownloadStatus::Retrying
                 && s.error
                     .as_ref()
-                    .is_some_and(|e| e.message.contains("Retrying automatically (1 of 2)"))
+                    .is_some_and(|e| e.message.contains("Trying again (6 of 15)."))
         })
         .unwrap_or_else(|| panic!("a restart wait in {seen:?}"));
     assert_eq!(
@@ -293,6 +326,41 @@ fn a_failed_download_is_started_again_and_finishes() {
         "a finished download has no error"
     );
     assert_eq!(s.counters().gets, u64::from(FAST.failures_in_a_row) + 1);
+}
+
+#[test]
+fn a_restart_after_a_503_waits_what_retry_after_asks() {
+    // #597 (campaign C08): a server answering 503 with `Retry-After: 20` six times was waited for
+    // 60 s between the starts, the policy's own wait for a throttling server, though each wait
+    // within a start honoured the 20 s.
+    let (s, data) = serve(ServerOptions {
+        first_statuses: Some(FirstStatuses {
+            status: 503,
+            count: FAST.failures_in_a_row + 1,
+            retry_after: Some("1".into()),
+        }),
+        ..ServerOptions::default()
+    });
+    let dir = Dir::new("restart-retry-after");
+    let dest = dir.0.join("out.bin");
+    let mut engine = engine(RetryPolicy {
+        // Far past what the server asks, so the test sees which one the restart waits.
+        first_throttled_download_wait: Duration::from_secs(60),
+        ..FAST
+    });
+    let events = engine.subscribe();
+    let id = engine.add(spec(s.url("f.bin"), dest.clone(), 1)).unwrap();
+    let (retry_at, seen_at, _) = wait_to_retry(&mut engine, &events, id, |s| {
+        s.error
+            .as_ref()
+            .is_some_and(|e| e.message.contains("Trying again (6 of 15)."))
+    });
+    assert!(
+        retry_at <= seen_at + 1_500,
+        "the restart waits what the server asked (1 s), not 60 s: {} ms",
+        retry_at.saturating_sub(seen_at)
+    );
+    drop(data);
 }
 
 #[test]
@@ -358,7 +426,7 @@ fn cancelling_while_waiting_to_start_again_removes_it() {
     snapshots_until(&events, id, |s| {
         s.error
             .as_ref()
-            .is_some_and(|e| e.message.contains("automatically"))
+            .is_some_and(|e| e.message.contains("Trying again (6 of 15)."))
     });
     let asked = Instant::now();
     engine.cancel(id).expect("cancel");
@@ -419,7 +487,7 @@ fn a_download_waiting_to_start_again_reports_when() {
     let (retry_at, seen_at, last) = wait_to_retry(&mut engine, &events, id, |s| {
         s.error
             .as_ref()
-            .is_some_and(|e| e.message.contains("automatically"))
+            .is_some_and(|e| e.message.contains("Trying again (6 of 15)."))
     });
     let wait_ms = u64::try_from(wait.as_millis()).unwrap();
     assert!(
@@ -483,6 +551,147 @@ fn a_stall_shows_in_the_snapshot() {
         seen.iter().any(|s| s.status == DownloadStatus::Stalled),
         "{:?}",
         seen.iter().map(|s| s.status).collect::<Vec<_>>()
+    );
+    // #597 (campaign C09): the completed row kept "No data arrived for 30 s, so the connection
+    // was reset".
+    let errors: Vec<_> = seen.iter().filter_map(|s| s.error.as_ref()).collect();
+    assert!(!errors.is_empty(), "the reset said why: {seen:?}");
+    let last = seen.last().unwrap();
+    assert_eq!(last.error, None, "a completed download has no error");
+    assert_eq!(last.retry_at_ms, None);
+}
+
+#[test]
+fn a_download_completed_after_a_reset_keeps_no_retry_message() {
+    // #597 (campaign C09): stalled, reset after 30 s, retried and completed, the row still showed
+    // "No data arrived for 30 s, so the connection was reset". Here a request that trickles is
+    // reset, says why, and the download completes.
+    let dir = Dir::new("reset-then-done");
+    let dest = dir.0.join("out.bin");
+    let mut engine = engine(FAST);
+    let events = engine.subscribe();
+    let big = seeded_bytes(16 << 20, 5971);
+    let s = TestServer::start(
+        vec![("f.bin".into(), big.clone())],
+        ServerOptions {
+            trickle_first_later_range: Some(Trickle {
+                bytes: 32,
+                every: Duration::from_millis(100),
+            }),
+            ..ServerOptions::default()
+        },
+    );
+    let id = engine.add(spec(s.url("f.bin"), dest.clone(), 1)).unwrap();
+    let seen = snapshots_until(&events, id, finished);
+    assert!(std::fs::read(&dest).unwrap() == big);
+    let reasons: std::collections::BTreeSet<_> = seen
+        .iter()
+        .filter_map(|s| s.error.as_ref().map(|e| e.message.clone()))
+        .collect();
+    assert!(!reasons.is_empty(), "the reset said why");
+    let last = seen.last().unwrap();
+    assert_eq!(last.status, DownloadStatus::Completed);
+    assert_eq!(
+        last.error, None,
+        "a completed download has no error; seen: {reasons:?}"
+    );
+    assert_eq!(last.retry_at_ms, None);
+}
+
+#[test]
+fn a_download_that_fails_its_checksum_shows_every_byte_it_has() {
+    // #597 (campaign C17): every byte arrived, the checksum didn't match, and the row showed 97.1%
+    // of the file.
+    let data = seeded_bytes(8 << 20, 5972);
+    let s = TestServer::start(
+        vec![("f.bin".into(), data.clone())],
+        ServerOptions {
+            throttle_bytes_per_sec: Some(16 << 20),
+            ..ServerOptions::default()
+        },
+    );
+    let dir = Dir::new("checksum-progress");
+    let dest = dir.0.join("out.bin");
+    let mut engine = engine(FAST);
+    let events = engine.subscribe();
+    let id = engine
+        .add(TransferSpec {
+            checksum: Some(velocity_core::transfer::Checksum {
+                algorithm: velocity_core::transfer::HashAlgorithm::Sha256,
+                hex: "0".repeat(64),
+            }),
+            ..spec(s.url("f.bin"), dest.clone(), 4)
+        })
+        .unwrap();
+    let last = snapshots_until(&events, id, finished).pop().unwrap();
+    assert_eq!(last.status, DownloadStatus::Failed);
+    assert!(
+        last.error
+            .as_ref()
+            .is_some_and(|e| e.message.contains("checksum")),
+        "{:?}",
+        last.error
+    );
+    assert_eq!(
+        (last.progress.completed_bytes, last.progress.total_bytes),
+        (data.len() as u64, Some(data.len() as u64)),
+        "every byte arrived"
+    );
+}
+
+#[test]
+fn a_resumed_download_whose_server_is_down_rides_the_outage_out() {
+    // #597 (campaign C19): resumed while its server was stopped, a download was tried 11 times in
+    // about 35 s, so a server down for a minute would fail it. Its server answered before, so a
+    // refused connection is an outage, ridden out as one (#317), not a server never reached
+    // (#245); it keeps its bytes (PO decision on #597: keep the 5 minutes).
+    let port = {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+    };
+    let dir = Dir::new("resumed-outage");
+    let dest = dir.0.join("out.bin");
+    let data = seeded_bytes(1 << 20, 597);
+    let kept = 256u64 << 10;
+    std::fs::write(part_of(&dest), &data[..kept as usize]).unwrap();
+    let url = format!("http://127.0.0.1:{port}/f.bin");
+    let checkpoint = Checkpoint {
+        format: CHECKPOINT_FORMAT,
+        source: Checkpoint::source_of(&url),
+        total: data.len() as u64,
+        etag: None,
+        last_modified: None,
+        content_encoding: None,
+        durable: vec![(0, kept)],
+    };
+    let policy = RetryPolicy {
+        ride_out: Duration::from_secs(3),
+        ..FAST
+    };
+    let mut engine = engine(policy);
+    let events = engine.subscribe();
+    let id = engine
+        .add(TransferSpec {
+            resume: Some(Resume::Checkpoint { checkpoint }),
+            ..spec(url, dest.clone(), 4)
+        })
+        .unwrap();
+    let seen = snapshots_until(&events, id, finished);
+    let messages: std::collections::BTreeSet<_> = seen
+        .iter()
+        .filter_map(|s| s.error.as_ref().map(|e| e.message.clone()))
+        .collect();
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("Retrying automatically for up to 1 minute.")),
+        "ridden out past the counted restarts: {messages:?}"
+    );
+    assert_eq!(seen.last().unwrap().status, DownloadStatus::Failed);
+    assert_eq!(
+        std::fs::metadata(part_of(&dest)).map(|m| m.len()).ok(),
+        Some(kept),
+        "its bytes are kept to resume from"
     );
 }
 
@@ -673,7 +882,7 @@ fn a_restart_after_an_outage_resumes_from_its_checkpoint() {
     let dir = Dir::new("outage-named");
     let dest = dir.0.join("out.bin");
     let (seen, s, data) = through_an_outage(&dest, true, FAST, TWO_RESTARTS);
-    assert_kept_its_bytes(&seen, &s, "Retrying automatically (2 of 2)");
+    assert_kept_its_bytes(&seen, &s, "Trying again (11 of 15).");
     assert!(std::fs::read(&dest).unwrap() == data);
 }
 
@@ -683,7 +892,7 @@ fn a_restart_after_an_outage_resumes_from_its_checkpoint_when_the_server_named_t
     let dir = Dir::new("outage-unnamed");
     let dest = dir.0.join("f.bin");
     let (seen, s, data) = through_an_outage(&dest, false, FAST, TWO_RESTARTS);
-    assert_kept_its_bytes(&seen, &s, "Retrying automatically (2 of 2)");
+    assert_kept_its_bytes(&seen, &s, "Trying again (11 of 15).");
     assert!(std::fs::read(&dest).unwrap() == data);
 }
 

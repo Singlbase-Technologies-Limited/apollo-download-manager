@@ -45,10 +45,11 @@ pub(crate) fn status_failure(status: u16) -> Option<TransferError> {
             Transient,
             "The server timed out waiting for the request.".to_owned(),
         ),
+        // What the server did; a wait adds what comes next, and a failure that stays doesn't say
+        // it waits (#597).
         429 => (
             Throttled,
-            "The server is rate limiting requests. Apollo Download Manager waits before trying again."
-                .to_owned(),
+            "The server is rate limiting requests.".to_owned(),
         ),
         503 => (
             Throttled,
@@ -684,6 +685,15 @@ mod tests {
                 "case {case}"
             );
         }
+    }
+
+    #[test]
+    fn a_429_says_what_the_server_did_not_what_the_app_does_next() {
+        // #597 (campaign H67): a download that failed on 429 still said "waits before trying
+        // again". A wait says so with its own "Trying again (n of 15)."; the failure alone doesn't.
+        let e = status_failure(429).unwrap();
+        assert_eq!(e.class, FailureClass::Throttled);
+        assert_eq!(e.message, "The server is rate limiting requests.");
     }
 
     #[test]
