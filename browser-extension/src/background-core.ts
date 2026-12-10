@@ -96,7 +96,8 @@ function candidateOf(item: DownloadItemLike): DownloadCandidate {
 
 function payloadOf(item: DownloadItemLike, source: AddPayload['source']): AddPayload {
   const c = candidateOf(item);
-  const p: AddPayload = { url: item.finalUrl || item.url, source };
+  // The link the user clicked: the address it redirected to may be a signed one that expires (PO decision on #586).
+  const p: AddPayload = { url: item.url, source };
   if (item.referrer) p.referrer = item.referrer;
   if (item.filename) p.filename = item.filename;
   if (c.fileSize !== undefined) p.fileSize = c.fileSize;

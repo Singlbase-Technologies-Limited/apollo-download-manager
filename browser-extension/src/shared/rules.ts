@@ -54,15 +54,27 @@ export function extensionOf(name: string): string {
   return i > 0 ? base.slice(i + 1).toLowerCase() : '';
 }
 
-/** File name the browser will use, or the last URL path segment. */
-export function candidateName(c: DownloadCandidate): string {
-  if (c.filename) return c.filename.split(/[\\/]/).pop() ?? c.filename;
+/** The last path segment of `raw`, decoded, or `''`. */
+function lastSegment(raw: string | undefined): string {
+  if (!raw) return '';
   try {
-    const seg = new URL(c.finalUrl ?? c.url).pathname.split('/').filter(Boolean).pop() ?? '';
-    return decodeURIComponent(seg);
+    return decodeURIComponent(new URL(raw).pathname.split('/').filter(Boolean).pop() ?? '');
   } catch {
     return '';
   }
+}
+
+/**
+ * File name the browser will use, or else the last path segment of the address it redirected to, or of the link the
+ * user clicked when that one has no extension: a link that redirects to a CDN, such as every GitHub release, ends in a
+ * signed address with no name in it (#586).
+ */
+export function candidateName(c: DownloadCandidate): string {
+  if (c.filename) return c.filename.split(/[\\/]/).pop() ?? c.filename;
+  const final = lastSegment(c.finalUrl);
+  if (extensionOf(final)) return final;
+  const clicked = lastSegment(c.url);
+  return extensionOf(clicked) ? clicked : final || clicked;
 }
 
 export function decide(c: DownloadCandidate, s: ExtensionSettings, selfId: string): Decision {
