@@ -169,18 +169,68 @@ fn a_server_that_ignores_ranges_costs_exactly_one_get() {
 }
 
 #[test]
-fn a_malformed_content_range_is_refused_and_leaves_nothing_behind() {
-    // Report 5.4: malformed Content-Range rejected.
-    let (s, _) = serve(500_000, RangeMode::MalformedContentRange);
+fn a_malformed_content_range_on_the_probe_is_retried_once_without_a_range() {
+    // Report 5.4 refused a malformed Content-Range at once. PO decision on #591: any first answer
+    // whose range doesn't add up is aborted before a byte is written, and the file is asked for
+    // once without a range, as browsers and curl ask.
+    let (s, data) = serve(500_000, RangeMode::MalformedContentRange);
     let dir = Dir::new("malformed");
+    let dest = dir.file("out.bin");
+    let report =
+        download(&curl_loop(), &s.url("f.bin"), &dest, OPTIONS).expect("the download succeeds");
+    assert!(std::fs::read(&dest).unwrap() == data);
+    assert_eq!(report.mode, Mode::SingleStream);
+    let ranges = s.counters().ranges;
+    assert_eq!(ranges.len(), 2, "{ranges:?}");
+    assert!(ranges[0].is_some() && ranges[1].is_none(), "{ranges:?}");
+    assert_eq!((report.written_bytes, report.wasted_bytes), (500_000, 0));
+}
+
+#[test]
+fn a_range_answer_that_ends_past_the_file_is_retried_once_without_a_range() {
+    // #591 (campaign H48): S3 behind CloudFront answers the probe's `bytes=0-65535` for a smaller
+    // file with `206`, `Content-Range: bytes 0-65535/50000` and the whole file.
+    let (s, data) = serve(50_000, RangeMode::OverlongContentRange { always: false });
+    let dir = Dir::new("overlong");
+    let dest = dir.file("out.bin");
+    let report =
+        download(&curl_loop(), &s.url("f.bin"), &dest, OPTIONS).expect("the download succeeds");
+    assert!(std::fs::read(&dest).unwrap() == data);
+    assert_eq!(report.mode, Mode::SingleStream);
+    let ranges = s.counters().ranges;
+    assert_eq!(ranges.len(), 2, "{ranges:?}");
+    assert!(ranges[0].is_some() && ranges[1].is_none(), "{ranges:?}");
+    assert_eq!((report.written_bytes, report.wasted_bytes), (50_000, 0));
+}
+
+#[test]
+fn a_server_that_answers_nonsense_without_a_range_too_fails_in_plain_words() {
+    // #591 (PO decision): the message is plain words; the server's own contradiction is the
+    // detail, behind Technical details and in the log. Nothing is left behind.
+    let (s, _) = serve(50_000, RangeMode::OverlongContentRange { always: true });
+    let dir = Dir::new("overlong-always");
     let dest = dir.file("out.bin");
     match download(&curl_loop(), &s.url("f.bin"), &dest, OPTIONS) {
         Err(DownloadError::Transfer(e)) => {
             assert_eq!(e.class, FailureClass::Permanent);
-            assert!(e.message.contains("Content-Range"), "{}", e.message);
+            assert!(
+                e.message
+                    .contains("doesn't add up, even when asked for the whole file"),
+                "{}",
+                e.message
+            );
+            assert!(!e.message.contains("Content-Range"), "{}", e.message);
+            assert!(
+                e.detail
+                    .as_deref()
+                    .is_some_and(|d| d.contains("Content-Range")),
+                "{:?}",
+                e.detail
+            );
         }
-        other => panic!("expected a refused probe, got {other:?}"),
+        other => panic!("expected a plain failure, got {other:?}"),
     }
+    assert_eq!(s.counters().ranges.len(), 2, "one retry without a range");
     assert!(
         !dest.exists() && !part_of(&dest).exists(),
         "no file may be left behind"

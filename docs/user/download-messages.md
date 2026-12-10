@@ -18,6 +18,7 @@ What to do when something doesn't go as expected, in general, is in [Troubleshoo
 
 | Message | What it means | What to do |
 |---|---|---|
+| "The server sent an answer that doesn't add up, even when asked for the whole file. …" | The server's answer contradicts itself: for example, it says it sends more bytes than the file has. Apollo Download Manager first asks for the file in parts, and when that answer doesn't add up, asks once for the whole file, as a browser does; this message means that answer was wrong too. **Technical details** shows what the server sent | Try again later, or download it in a browser |
 | "The server name could not be resolved. Check the link's spelling, …" | No network, a name that doesn't exist (in the link or the proxy's), or a server reachable only over IPv6 on a network without IPv6 internet | Check the link's spelling, the proxy's address if you set one, and your internet connection. Apollo Download Manager tries a few times first, then waits for you to **Retry** |
 | "This computer has no network connection to the server. …" | Wi-Fi off, a cable out, or an IPv6-only server on a network without IPv6 | Check that Wi-Fi or the cable is connected. A download that had started keeps trying for about 5 minutes, and goes on from where it stopped once the network is back |
 | "The file was not found on the server. The link may have expired." (HTTP 404) | The address is wrong or no longer valid | Get a new link from the site |

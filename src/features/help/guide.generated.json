@@ -12904,6 +12904,39 @@
        [
         {
          "type": "text",
+         "text": "\"The server sent an answer that doesn't add up, even when asked for the whole file. …\""
+        }
+       ],
+       [
+        {
+         "type": "text",
+         "text": "The server's answer contradicts itself: for example, it says it sends more bytes than the file has. Apollo Download Manager first asks for the file in parts, and when that answer doesn't add up, asks once for the whole file, as a browser does; this message means that answer was wrong too. "
+        },
+        {
+         "type": "strong",
+         "content": [
+          {
+           "type": "text",
+           "text": "Technical details"
+          }
+         ]
+        },
+        {
+         "type": "text",
+         "text": " shows what the server sent"
+        }
+       ],
+       [
+        {
+         "type": "text",
+         "text": "Try again later, or download it in a browser"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "type": "text",
          "text": "\"The server name could not be resolved. Check the link's spelling, …\""
         }
        ],
@@ -14293,7 +14326,7 @@
     {
      "anchor": "links-and-servers",
      "heading": "Links and servers",
-     "text": "Message What it means What to do \"The server name could not be resolved. Check the link's spelling, …\" No network, a name that doesn't exist (in the link or the proxy's), or a server reachable only over IPv6 on a network without IPv6 internet Check the link's spelling, the proxy's address if you set one, and your internet connection. Apollo Download Manager tries a few times first, then waits for you to Retry \"This computer has no network connection to the server. …\" Wi-Fi off, a cable out, or an IPv6-only server on a network without IPv6 Check that Wi-Fi or the cable is connected. A download that had started keeps trying for about 5 minutes, and goes on from where it stopped once the network is back \"The file was not found on the server. The link may have expired.\" (HTTP 404) The address is wrong or no longer valid Get a new link from the site \"The file wasn't found on the server.\" (FTP) The FTP server has no file at that path Check the path in the link; FTP paths are often case-sensitive \"The download link expired. …\" The link worked when the download started, then the server refused it. Signed links, such as cloud storage's, expire after a set time Get the link again, for example by clicking the download on the site: the Add window offers to continue the stopped download. Or copy it and choose Use a new link…. Either way it continues from where it stopped (Resume after a break) \"The server denied access to the file. …\" (HTTP 403, or 618 from GitHub) Refused, or the link expired Get a new link from the site \"The server redirected to an insecure http:// address, …\" A secure link redirected to an unencrypted address The download stops and asks: Continue over http in its details panel goes on for this download only. Choose it only if you trust the network. Otherwise ask the site for an https:// link \"The address, or a redirect, uses a protocol that is not allowed. …\" The link redirected to another kind of address, such as ftp:// or file:// Use the address the redirect named directly, if Apollo Download Manager downloads it \"The server redirected too many times. …\" The link redirects in a loop, or through more than 10 addresses Open the link in a browser to see where it ends, and use that address"
+     "text": "Message What it means What to do \"The server sent an answer that doesn't add up, even when asked for the whole file. …\" The server's answer contradicts itself: for example, it says it sends more bytes than the file has. Apollo Download Manager first asks for the file in parts, and when that answer doesn't add up, asks once for the whole file, as a browser does; this message means that answer was wrong too. Technical details shows what the server sent Try again later, or download it in a browser \"The server name could not be resolved. Check the link's spelling, …\" No network, a name that doesn't exist (in the link or the proxy's), or a server reachable only over IPv6 on a network without IPv6 internet Check the link's spelling, the proxy's address if you set one, and your internet connection. Apollo Download Manager tries a few times first, then waits for you to Retry \"This computer has no network connection to the server. …\" Wi-Fi off, a cable out, or an IPv6-only server on a network without IPv6 Check that Wi-Fi or the cable is connected. A download that had started keeps trying for about 5 minutes, and goes on from where it stopped once the network is back \"The file was not found on the server. The link may have expired.\" (HTTP 404) The address is wrong or no longer valid Get a new link from the site \"The file wasn't found on the server.\" (FTP) The FTP server has no file at that path Check the path in the link; FTP paths are often case-sensitive \"The download link expired. …\" The link worked when the download started, then the server refused it. Signed links, such as cloud storage's, expire after a set time Get the link again, for example by clicking the download on the site: the Add window offers to continue the stopped download. Or copy it and choose Use a new link…. Either way it continues from where it stopped (Resume after a break) \"The server denied access to the file. …\" (HTTP 403, or 618 from GitHub) Refused, or the link expired Get a new link from the site \"The server redirected to an insecure http:// address, …\" A secure link redirected to an unencrypted address The download stops and asks: Continue over http in its details panel goes on for this download only. Choose it only if you trust the network. Otherwise ask the site for an https:// link \"The address, or a redirect, uses a protocol that is not allowed. …\" The link redirected to another kind of address, such as ftp:// or file:// Use the address the redirect named directly, if Apollo Download Manager downloads it \"The server redirected too many times. …\" The link redirects in a loop, or through more than 10 addresses Open the link in a browser to see where it ends, and use that address"
     },
     {
      "anchor": "logins-and-servers",
