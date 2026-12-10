@@ -7,7 +7,9 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
-use velocity_core::transfer::{HashAlgorithm, PieceHashes};
+use velocity_core::domain::{FailureClass, Verification};
+use velocity_core::naming::PART_FILE_SUFFIX;
+use velocity_core::transfer::{Checksum, HashAlgorithm, PieceHashes};
 use velocity_curl::{CurlLoop, Libcurl, LoopOptions, RequestOptions};
 use velocity_test_http::{seeded_bytes, FileHeaders, ServerOptions, TestServer};
 use velocity_transfer::download::{
@@ -377,5 +379,81 @@ mod engine {
             "file:///etc/passwd".to_owned(),
         ];
         assert!(engine.add(spec(urls, &dir)).is_err());
+    }
+}
+
+/// The SHA-256 of the whole of `data`, with no piece hashes.
+fn whole(data: &[u8]) -> Expected {
+    Expected {
+        checksum: Some(Checksum {
+            algorithm: HashAlgorithm::Sha256,
+            hex: hex(data),
+        }),
+        pieces: None,
+    }
+}
+
+/// #589 (field campaign F05, PO decision): with only a whole-file checksum, a mirror that sends
+/// another file of the same size is caught only at the end. It is dropped, and the download
+/// starts again from the next mirror, instead of failing for good.
+#[test]
+fn a_mirror_that_sends_a_wrong_file_is_dropped_and_the_next_one_completes() {
+    let data = seeded_bytes(512 << 10, 70);
+    let wrong = serve(&seeded_bytes(512 << 10, 71), tagged("\"wrong\""));
+    let good = serve(&data, tagged("\"good\""));
+    let dir = Dir::new("wrong-file");
+    let urls = [DEAD.to_owned(), wrong.url("f.bin"), good.url("f.bin")];
+    let report = run(&urls, &dir, &whole(&data), &Control::default())
+        .expect("it completes from the good mirror");
+    assert_eq!(hex(&std::fs::read(dir.file()).unwrap()), hex(&data));
+    assert_eq!(report.verification, Verification::Verified);
+    match &source(&report, &urls[1]).state {
+        SourceState::Disabled(why) => assert!(why.contains("checksum"), "{why}"),
+        other => panic!("the wrong mirror is dropped, not {other:?}"),
+    }
+}
+
+/// #589 (PO decision): when every mirror sent a file that doesn't match, the download fails and
+/// says so; the part file is kept, as for one link.
+#[test]
+fn when_every_mirror_sends_a_wrong_file_the_download_fails_and_says_so() {
+    let data = seeded_bytes(256 << 10, 72);
+    let a = serve(&seeded_bytes(256 << 10, 73), tagged("\"a\""));
+    let b = serve(&seeded_bytes(256 << 10, 74), tagged("\"b\""));
+    let dir = Dir::new("all-wrong");
+    let urls = [a.url("f.bin"), b.url("f.bin")];
+    match run(&urls, &dir, &whole(&data), &Control::default()) {
+        Err(DownloadError::IntegrityFailed(e)) => {
+            assert_eq!(e.class, FailureClass::Permanent);
+            assert!(
+                e.message.starts_with("All 2 mirrors sent a file"),
+                "{}",
+                e.message
+            );
+        }
+        other => panic!("expected a checksum failure, got {other:?}"),
+    }
+    let mut part = dir.file().into_os_string();
+    part.push(PART_FILE_SUFFIX);
+    assert!(PathBuf::from(part).exists(), "kept for inspection");
+}
+
+/// #589: a mirror that couldn't be reached didn't send a wrong file, and the message counts only
+/// the ones that did.
+#[test]
+fn a_wrong_file_and_an_unreachable_mirror_say_which_was_which() {
+    let data = seeded_bytes(256 << 10, 75);
+    let wrong = serve(&seeded_bytes(256 << 10, 76), ServerOptions::default());
+    let dir = Dir::new("wrong-and-dead");
+    let urls = [DEAD.to_owned(), wrong.url("f.bin")];
+    match run(&urls, &dir, &whole(&data), &Control::default()) {
+        Err(DownloadError::IntegrityFailed(e)) => {
+            assert!(
+                e.message.starts_with("1 of 2 mirrors sent a file"),
+                "{}",
+                e.message
+            );
+        }
+        other => panic!("expected a checksum failure, got {other:?}"),
     }
 }

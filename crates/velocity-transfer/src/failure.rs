@@ -101,14 +101,7 @@ pub(crate) fn link_refused(error: &TransferError) -> bool {
 /// to check the checksum first. A retry by hand still downloads it again, and the part file stays
 /// for inspection.
 pub(crate) fn checksum_mismatch(algorithm: HashAlgorithm, got: &str) -> TransferError {
-    let name = match algorithm {
-        HashAlgorithm::Md5 => "MD5",
-        HashAlgorithm::Sha1 => "SHA-1",
-        HashAlgorithm::Sha224 => "SHA-224",
-        HashAlgorithm::Sha256 => "SHA-256",
-        HashAlgorithm::Sha384 => "SHA-384",
-        HashAlgorithm::Sha512 => "SHA-512",
-    };
+    let name = algorithm_name(algorithm);
     TransferError::new(
         FailureClass::Permanent,
         None,
@@ -118,6 +111,46 @@ pub(crate) fn checksum_mismatch(algorithm: HashAlgorithm, got: &str) -> Transfer
              file, not renamed; retrying downloads it again."
         ),
     )
+}
+
+/// Every mirror was used up, and `wrong` of the `mirrors` sent a file that doesn't match its
+/// checksum (#589, PO decision): the others couldn't be used. Kept as a part file, as for one link.
+pub(crate) fn mirrors_mismatch(
+    algorithm: HashAlgorithm,
+    wrong: usize,
+    mirrors: usize,
+) -> TransferError {
+    let name = algorithm_name(algorithm);
+    let who = if wrong >= mirrors {
+        format!("All {mirrors} mirrors")
+    } else {
+        format!("{wrong} of {mirrors} mirrors")
+    };
+    let rest = if wrong >= mirrors {
+        ""
+    } else {
+        ", and the others couldn't be used"
+    };
+    TransferError::new(
+        FailureClass::Permanent,
+        None,
+        &format!(
+            "{who} sent a file that doesn't match its {name} checksum{rest}. Check that the \
+             checksum is the one given for this exact file. The last one was kept as a .vdmpart \
+             file, not renamed; retrying downloads it again."
+        ),
+    )
+}
+
+fn algorithm_name(algorithm: HashAlgorithm) -> &'static str {
+    match algorithm {
+        HashAlgorithm::Md5 => "MD5",
+        HashAlgorithm::Sha1 => "SHA-1",
+        HashAlgorithm::Sha224 => "SHA-224",
+        HashAlgorithm::Sha256 => "SHA-256",
+        HashAlgorithm::Sha384 => "SHA-384",
+        HashAlgorithm::Sha512 => "SHA-512",
+    }
 }
 
 /// A piece that was still bad after it was fetched again `refetches` times (#46, PO decision): the

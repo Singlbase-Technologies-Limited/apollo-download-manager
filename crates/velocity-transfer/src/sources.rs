@@ -364,6 +364,32 @@ impl Sources {
         blamed
     }
 
+    /// The whole file failed its checksum (#589): which source's bytes were wrong can't be told,
+    /// so every source that sent bytes of it is disabled, and what they sent is forgotten, as the
+    /// file starts over. The lead, when none is recorded. Returns how many were disabled.
+    pub fn sent_wrong_file(&mut self) -> usize {
+        const WHY: &str = "it sent a file that doesn't match the checksum";
+        let mut disabled = 0;
+        for s in &mut self.sources {
+            if s.served.is_empty() {
+                continue;
+            }
+            s.served.clear();
+            if !matches!(s.state, SourceState::Disabled(_)) {
+                s.disable(WHY);
+                disabled += 1;
+            }
+        }
+        if disabled == 0 {
+            let lead = &mut self.sources[self.lead.0];
+            if !matches!(lead.state, SourceState::Disabled(_)) {
+                lead.disable(WHY);
+                disabled = 1;
+            }
+        }
+        disabled
+    }
+
     /// When the first usable source that is cooling down may take a request again, when none
     /// can take one now; `None` when one can, or none is left.
     pub fn next_ready(&self, now: Instant) -> Option<Instant> {
