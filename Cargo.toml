@@ -59,10 +59,23 @@ curl = { version = "0.4.51", default-features = false, features = ["poll_7_68_0"
 # types. tokio 1.54.1 also fixes RUSTSEC-2026-0384 in the Tauri app's tokio.
 h2 = "=0.4.20"
 # SFTP for the engine, in crates/velocity-sftp only (PO-approved on #53, 2026-10-24; ADR-0013, which
-# replaces libssh2). ring as the crypto, as for the TLS fixture: no aws-lc-rs, no OpenSSL. `rsa`
-# keeps RSA host and login keys working; its open Marvin advisory (RUSTSEC-2023-0071) is accepted
-# and recorded in docs/DEPENDENCIES.md.
-russh = { version = "=0.65.1", default-features = false, features = ["ring", "rsa"] }
+# replaces libssh2). ring as the crypto, as for the TLS fixture: no aws-lc-rs, no OpenSSL. Since 0.66
+# each algorithm family is a feature: these keep 0.65's set (AES CBC, CTR and GCM, DH, ECDH and ML-KEM
+# x25519 key exchange, ECDSA and RSA keys, passphrase-protected key files, HMAC-SHA1). 0.66 brings
+# rsa 0.10.0, which fixes the Marvin advisory (RUSTSEC-2023-0071, #610).
+russh = { version = "=0.66.1", default-features = false, features = [
+    "ring",
+    "cipher-aes-cbc",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "kex-dh",
+    "kex-ecdh",
+    "kex-mlkem",
+    "key-ecdsa",
+    "key-rsa",
+    "key-encryption",
+    "hash-sha1",
+] }
 russh-sftp = "=3.0.1"
 tokio = { version = "=1.54.1", default-features = false, features = ["rt", "rt-multi-thread", "net", "time", "io-util"] }
 http = "=1.5.0"

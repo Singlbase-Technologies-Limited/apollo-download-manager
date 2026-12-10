@@ -105,7 +105,7 @@ SSH has no certificate authority to vouch for a server, so a host key is trusted
 - **Host certificates are refused:** Apollo Download Manager trusts no SSH certificate authority.
 - **Logins:** a password, or a private key file with an optional passphrase. Both travel like other credentials: in memory, and through the engine's pipe, never its arguments, environment, database, checkpoints or logs ([ENGINE_CONTRACT.md](ENGINE_CONTRACT.md)). `Debug` never prints a passphrase (tested). A login can be remembered in the keychain ([below](SECURITY.md#secrets-70)).
 - **Tested** against the installed OpenSSH server on Windows and Linux, as an unprivileged `sshd` with throwaway host keys (Ed25519, ECDSA and RSA): an unknown key refused until trusted, a changed key refused, key logins with and without a passphrase, a refused login. Password logins are tested on CI's Linux runner, against an `sshd` run as root; on Windows they are NOT RUN.
-- **An accepted advisory:** `rsa` (used for RSA keys) has RUSTSEC-2023-0071 ("Marvin"), a timing side channel in private-key operations, with no fix. The PO accepted it on #53: an SFTP client signs once per login with the user's own RSA key, and host-key checks use only public keys ([DEPENDENCIES.md](DEPENDENCIES.md)).
+- **RSA keys:** `rsa` had RUSTSEC-2023-0071 ("Marvin"), a timing side channel in private-key operations, accepted by the PO on #53 while it had no fix. It is fixed since russh 0.66.1 brought `rsa` 0.10.0 (#610; [DEPENDENCIES.md](DEPENDENCIES.md)).
 
 ## Proxy (#192)
 

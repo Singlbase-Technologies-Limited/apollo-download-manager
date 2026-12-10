@@ -17,6 +17,5 @@ unsound = "all"
 # Advisories V2 accepted after assessing them. Each says why it doesn't apply and who decided; a new
 # entry needs the same assessment (docs/SECURITY.md).
 ignore = [
-    { id = "RUSTSEC-2023-0071", reason = "rsa: Marvin timing side channel, no fix. An SFTP client signs once per login with the user's own RSA key; host-key checks use public keys only (PO, #53)" },
     { id = "RUSTSEC-2024-0429", reason = "glib 0.18 VariantStrIter unsoundness (GHSA-wrw7-89jp-8q8g), Linux only through Tauri's GTK 3 stack; V2 never calls it. Kept until Tauri moves to gtk-rs 0.20 (PO, #184)" },
 ]
