@@ -22,7 +22,7 @@ When your downloads run: how many at once, in what order, at which hours, and wh
 
 Tick **Start at a chosen time** in the Add dialog, then choose a date and a time, or later right-click a waiting download (queued or paused) and choose **Start at…**. The download waits until then, even outside the schedule's hours, and the list says **Starts Sat 03:00**.
 
-- A time that passed while Apollo Download Manager was closed starts it as soon as it opens, within the number of downloads that run at once.
+- A time that passed while Apollo Download Manager was closed starts it as soon as it opens, within the number of downloads that run at once. Once its time has passed, the list says **Queued** while it waits for a free place.
 - It starts once. **Start at…** then **Clear the time** takes the time away, so it starts as soon as it may.
 
 ## When the downloads finish

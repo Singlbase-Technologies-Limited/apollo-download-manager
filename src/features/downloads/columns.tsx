@@ -117,7 +117,7 @@ export const ALL_COLUMNS: readonly ColumnDef[] = [
     sort: 'status',
     // Hovering says what the status means and what to do (#424); the same text describes the row for screen readers.
     render: (d, { now, needsLogin, maxConcurrent }) => {
-      const help = statusHelp(d, { needsLogin, maxConcurrent });
+      const help = statusHelp(d, { needsLogin, maxConcurrent, now });
       return (
         <>
           <Tooltip label={help}>

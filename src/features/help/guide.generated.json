@@ -5550,7 +5550,20 @@
         "content": [
          {
           "type": "text",
-          "text": "A time that passed while Apollo Download Manager was closed starts it as soon as it opens, within the number of downloads that run at once."
+          "text": "A time that passed while Apollo Download Manager was closed starts it as soon as it opens, within the number of downloads that run at once. Once its time has passed, the list says "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Queued"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " while it waits for a free place."
          }
         ]
        }
@@ -5721,7 +5734,7 @@
     {
      "anchor": "a-start-time-of-its-own",
      "heading": "A start time of its own",
-     "text": "Tick Start at a chosen time in the Add dialog, then choose a date and a time, or later right-click a waiting download (queued or paused) and choose Start at…. The download waits until then, even outside the schedule's hours, and the list says Starts Sat 03:00. A time that passed while Apollo Download Manager was closed starts it as soon as it opens, within the number of downloads that run at once. It starts once. Start at… then Clear the time takes the time away, so it starts as soon as it may."
+     "text": "Tick Start at a chosen time in the Add dialog, then choose a date and a time, or later right-click a waiting download (queued or paused) and choose Start at…. The download waits until then, even outside the schedule's hours, and the list says Starts Sat 03:00. A time that passed while Apollo Download Manager was closed starts it as soon as it opens, within the number of downloads that run at once. Once its time has passed, the list says Queued while it waits for a free place. It starts once. Start at… then Clear the time takes the time away, so it starts as soon as it may."
     },
     {
      "anchor": "when-the-downloads-finish",
