@@ -174,6 +174,10 @@ impl ChildProcessEngine {
         self.done(TransferCommand::SetGlobalLimits { limits })
     }
 
+    pub fn network_changed(&self) -> Result<(), ErrorCode> {
+        self.done(TransferCommand::NetworkChanged {})
+    }
+
     /// Sets the engine's limits, then reads its capabilities again: the per-host cap they report
     /// is the new one.
     pub fn set_engine_limits(&self, limits: EngineLimits) -> Result<(), ErrorCode> {
@@ -311,6 +315,10 @@ impl DirectTransfer for ChildProcessEngine {
 
     fn set_proxy(&mut self, proxy: Option<Proxy>) -> Result<(), ErrorCode> {
         ChildProcessEngine::set_proxy(self, proxy)
+    }
+
+    fn network_changed(&mut self) -> Result<(), ErrorCode> {
+        ChildProcessEngine::network_changed(self)
     }
 
     fn set_connections(&mut self, id: TransferId, connections: u32) -> Result<u32, ErrorCode> {

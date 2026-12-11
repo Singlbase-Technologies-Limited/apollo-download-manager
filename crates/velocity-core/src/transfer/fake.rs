@@ -423,6 +423,10 @@ impl DirectTransfer for FakeTransfer {
         Ok(())
     }
 
+    fn network_changed(&mut self) -> Result<(), ErrorCode> {
+        lock(&self.state).command("network_changed".to_owned())
+    }
+
     fn set_proxy(&mut self, proxy: Option<crate::proxy::Proxy>) -> Result<(), ErrorCode> {
         let mut s = lock(&self.state);
         s.command("set_proxy".to_owned())?;

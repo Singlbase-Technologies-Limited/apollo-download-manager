@@ -169,6 +169,8 @@ pub struct Control {
     typed: Option<TypedFn>,
     started_over: Option<StartOverFn>,
     announced: Option<AnnouncedFn>,
+    /// Counts the network changes the app reported (#583), shared by the engine's downloads.
+    network: Arc<AtomicU64>,
 }
 
 /// Gives a request what every request of its download carries: its speed limits (#49) and its
@@ -248,6 +250,18 @@ impl Control {
     pub fn with_limits(mut self, limits: Vec<RateLimit>) -> Self {
         self.limits = limits;
         self
+    }
+
+    /// `network` counts the network changes the app reports (#583): a wait to retry after a
+    /// failure for want of a network ends when it changes.
+    pub fn with_network(mut self, network: Arc<AtomicU64>) -> Self {
+        self.network = network;
+        self
+    }
+
+    /// How many network changes were reported so far.
+    fn network_changes(&self) -> u64 {
+        self.network.load(Ordering::Acquire)
     }
 
     /// `options` go with every request of the download (#40).
@@ -1893,6 +1907,7 @@ pub(crate) fn wait_out(
     why: &TransferError,
 ) -> Result<(), DownloadError> {
     let until = Instant::now() + wait;
+    let network = control.network_changes();
     control.retrying_until(until, Some(why));
     loop {
         if control.is_cancelled() {
@@ -1902,7 +1917,8 @@ pub(crate) fn wait_out(
             return Err(DownloadError::Paused);
         }
         let left = until.saturating_duration_since(Instant::now());
-        if left.is_zero() {
+        // Back on a network after failing for want of one: it tries again at once (#583).
+        if left.is_zero() || (why.no_network && control.network_changes() != network) {
             return Ok(());
         }
         thread::sleep(left.min(CANCEL_CHECK));
@@ -2163,6 +2179,7 @@ fn fetch_ranges(
     // Connections waiting out a retry wait, by when each may be used again, and why (#245).
     let mut waiting: Vec<(Instant, Option<TransferError>)> = Vec::new();
     let mut retrier = Retrier::new(*policy).after(control);
+    let mut network = control.network_changes();
     let (mut fetches, mut splits, mut anomalies) = (0u32, 0u32, 0u32);
     let mut ranges_ignored = false;
     let mut failure: Option<TransferError> = None;
@@ -2185,6 +2202,12 @@ fn fetch_ranges(
     loop {
         let now = Instant::now();
         waiting.retain(|(until, _)| *until > now);
+        if control.network_changes() != network {
+            // Back on a network: the connections that failed for want of one try again at once
+            // (#583); those a server asked to wait keep waiting.
+            network = control.network_changes();
+            waiting.retain(|(_, why)| !why.as_ref().is_some_and(|w| w.no_network));
+        }
         if failure.is_some() || changed.is_some() || encoding_changed.is_some() {
             // The download ends; nothing waits to be retried.
             waiting.clear();
@@ -3740,6 +3763,45 @@ mod tests {
             least_rate_bps: 1024,
             ..RetryPolicy::DEFAULT
         }
+    }
+
+    /// Waits out `why` for 30 s on another thread, raises the network signal after 100 ms, and
+    /// returns how long the wait took, at most `limit`.
+    fn wait_with_network_change(why: TransferError, limit: Duration) -> Duration {
+        let network = Arc::new(AtomicU64::new(0));
+        let control = Arc::new(Control::default().with_network(Arc::clone(&network)));
+        let waiter = Arc::clone(&control);
+        let started = Instant::now();
+        let done = thread::spawn(move || wait_out(&waiter, Duration::from_secs(30), &why));
+        thread::sleep(Duration::from_millis(100));
+        network.fetch_add(1, Ordering::AcqRel);
+        while !done.is_finished() && started.elapsed() < limit {
+            thread::sleep(Duration::from_millis(20));
+        }
+        let took = started.elapsed();
+        control.cancel();
+        assert!(done.join().is_ok());
+        took
+    }
+
+    /// #583: a wait after a failure for want of a network ends when the network changes, so the
+    /// download tries again at once instead of at its retry time.
+    #[test]
+    fn a_wait_after_no_network_ends_when_the_network_changes() {
+        let lost = TransferError::new(
+            FailureClass::Transient,
+            None,
+            "The server name could not be resolved.",
+        )
+        .with_no_network();
+        assert!(wait_with_network_change(lost, 5 * SECOND) < 2 * SECOND);
+    }
+
+    /// A server that asked for a wait (429, 503, Retry-After) still gets it (#583).
+    #[test]
+    fn a_wait_a_server_asked_for_doesnt_end_when_the_network_changes() {
+        let throttled = TransferError::new(FailureClass::Throttled, Some(503), "Busy.");
+        assert!(wait_with_network_change(throttled, 2 * SECOND) >= 2 * SECOND);
     }
 
     #[test]

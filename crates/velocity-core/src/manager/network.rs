@@ -29,6 +29,10 @@ impl Manager {
             .as_ref()
             .is_some_and(|s| s.swap(false, Ordering::SeqCst));
         if raised {
+            // A download still inside the engine's own retries tries again at once (#583).
+            if let Err(code) = self.engine.network_changed() {
+                tracing::warn!("the engine wasn't told the network changed: {code:?}");
+            }
             for id in self.ids_with(DownloadStatus::WaitingForNetwork) {
                 self.stop_waiting_for_network(&id);
             }

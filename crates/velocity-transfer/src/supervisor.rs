@@ -338,6 +338,14 @@ impl DirectTransfer for SupervisedEngine {
         Ok(())
     }
 
+    /// Only a running engine has transfers waiting to retry; one that isn't has nothing to hear.
+    fn network_changed(&mut self) -> Result<(), ErrorCode> {
+        match self.engine() {
+            Ok(engine) => engine.network_changed(),
+            Err(_) => Ok(()),
+        }
+    }
+
     fn set_engine_settings(&mut self, settings: EngineSettings) -> Result<(), ErrorCode> {
         settings.check()?;
         let engine = self.engine()?;
