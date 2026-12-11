@@ -5841,6 +5841,45 @@ mod adding {
         (path, hash)
     }
 
+    /// #568 (PO decision, as browsers do): the server names a link's file, its
+    /// `Content-Disposition` name first; the list shows the link's name until it does. A typed
+    /// name (or the browser's suggestion in its place) is kept, with the link's file type.
+    #[test]
+    fn the_server_names_a_links_file_unless_a_name_was_typed() {
+        let mut s = setup("server-names");
+        let link = "https://site.example/download/setup.exe";
+        let id = added(&s.m.add_request(&links(&[link]), T0).unwrap()[0].outcome);
+        s.m.pump(T0);
+        assert_eq!(
+            s.direct.spec(TransferId(1)).file_name,
+            None,
+            "the engine takes the server's name"
+        );
+        assert_eq!(
+            s.m.get(&id).unwrap().file_name.as_deref(),
+            Some("setup.exe"),
+            "the link's name until the server answers"
+        );
+        s.direct.named(TransferId(1), "Setup-2.1.exe");
+        s.m.pump(T0 + 1);
+        assert_eq!(
+            s.m.get(&id).unwrap().file_name.as_deref(),
+            Some("Setup-2.1.exe")
+        );
+
+        let typed = AddRequest {
+            file_name: Some("Installer".to_owned()),
+            allow_duplicate: true,
+            ..links(&[link])
+        };
+        added(&s.m.add_request(&typed, T0 + 2).unwrap()[0].outcome);
+        s.m.pump(T0 + 2);
+        assert_eq!(
+            s.direct.spec(TransferId(2)).file_name.as_deref(),
+            Some("Installer.exe")
+        );
+    }
+
     #[test]
     fn each_link_gets_its_own_result_in_the_order_given() {
         let mut s = setup("each");

@@ -601,6 +601,13 @@ impl Manager {
         spec.check_request()?;
         let options = Self::options(request, place.category_id);
         let id = self.add_with(kind, spec, options, now_ms)?;
+        // Until the server names it, the list shows the link's name (#568).
+        if let (Some(shown), Some(d)) = (place.shown_name, self.downloads.get_mut(&id)) {
+            if d.record.file_name.is_none() {
+                d.record.file_name = Some(shown);
+                self.mark(&id);
+            }
+        }
         let [key] = key;
         Known::note(&mut known.links, key, self.listed(&id, false));
         Ok(AddOutcome::Added { id })

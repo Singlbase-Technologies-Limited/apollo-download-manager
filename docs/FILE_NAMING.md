@@ -26,8 +26,10 @@ Every name from outside, whether a link, a server or a typed name, becomes one p
 |---|---|---|
 | typed `Annual report` | `…/report.pdf` | `Annual report.pdf`: a typed name keeps the link's file type (V1 #46) |
 | typed `notes.txt` | `…/report.pdf` | `notes.txt`: a typed name that already has the link's extension, or one a category lists, is kept as typed |
-| typed nothing | `…/My%20File.iso?x=1` | `My File.iso`: the link's last path segment, decoded |
+| typed nothing | `…/My%20File.iso?x=1` | The server's `Content-Disposition` name when it sends one (#568). Otherwise `My File.iso`: the link's last path segment, decoded |
 | typed nothing | `…/files/12345`, `…/download.php?id=3` | Named by the server: a link without an extension, or ending in a server script (`.php`, `.asp`, `.aspx`, `.jsp`, `.cgi`), is named by `Content-Disposition`, else by the final URL. A name without an extension gets the one the server's `Content-Type` gives, such as `.zip` for `application/zip` (#605) |
+
+**The link's name is a hint** (#568). When nothing was typed, adding a download asks the engine to name the file itself, so a name the server sends wins. The link's own name still chooses the category and folder, the name-taken check and the fresh-link offer (#540), and the list shows it until the server answers. If the download is restarted before the server ever answered, it keeps the link's name. A name chosen on a conflict (**Keep both**) is final, like a typed one.
 
 A typed name that isn't already a safe file name is refused with `INVALID_FILENAME`, rather than changed behind the user's back.
 

@@ -30,7 +30,7 @@ A link Apollo Download Manager can't download is refused in the dialog, with the
 
 The dialog shows:
 
-- **The file's name.** You can type another one; Apollo Download Manager keeps the link's file type at the end.
+- **The file's name.** It comes from the link, but if the server sends a name of its own, the file gets the server's name. You can type another one; Apollo Download Manager keeps the link's file type at the end, and a typed name always wins.
 - **The category and folder** Apollo Download Manager chooses from the file type ([Categories](categories.md)). You can choose others.
 - **A folder that doesn't exist yet:** **Create this folder** makes it.
 - **A name already taken** in that folder, as a warning.
