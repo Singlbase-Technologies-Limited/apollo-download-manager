@@ -257,15 +257,19 @@ impl Download {
     }
 
     /// It holds a slot of the queue: running, and for a torrent, fetching its metadata or
-    /// downloading. One choosing files or seeding runs without a slot (PO decision on #58).
+    /// downloading. One choosing files or seeding runs without a slot (PO decision on #58), and
+    /// so does one waiting for peers (PO decision on #595).
     fn holds_slot(&self) -> bool {
         self.running
-            && match self.job {
+            && match &self.job {
                 Job::Direct(_) => true,
-                Job::Torrent(_) => !matches!(
-                    self.record.status,
-                    DownloadStatus::ChoosingFiles | DownloadStatus::Seeding
-                ),
+                Job::Torrent(job) => {
+                    !job.starved
+                        && !matches!(
+                            self.record.status,
+                            DownloadStatus::ChoosingFiles | DownloadStatus::Seeding
+                        )
+                }
             }
     }
 
@@ -845,6 +849,10 @@ impl Manager {
         }
         self.move_paused_downloads();
         self.fill();
+        // A torrent without peers gives its slot to the next download (#595).
+        if self.starve_torrents(now_ms) {
+            self.fill();
+        }
         // What the user's actions and the queue changed (#251).
         for download in self.downloads.values_mut() {
             download.note(now_ms);

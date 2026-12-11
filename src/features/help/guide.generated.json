@@ -5239,6 +5239,41 @@
      ]
     },
     {
+     "type": "paragraph",
+     "content": [
+      {
+       "type": "text",
+       "text": "A torrent that finds no peers and gets no data for 5 minutes shows "
+      },
+      {
+       "type": "strong",
+       "content": [
+        {
+         "type": "text",
+         "text": "Waiting for peers"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": " and lets the next download have its place. It keeps looking for peers; when it finds some, it carries on if a place is free, or else waits as "
+      },
+      {
+       "type": "strong",
+       "content": [
+        {
+         "type": "text",
+         "text": "Queued"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": " at its place in the list, without stopping another download."
+      }
+     ]
+    },
+    {
      "type": "list",
      "ordered": false,
      "items": [
@@ -5830,7 +5865,7 @@
     {
      "anchor": "how-many-run-at-once",
      "heading": "How many run at once",
-     "text": "Simultaneous downloads (2 by default, up to 32) sets how many download at the same time. The others wait as Queued and start, in the list's order, as running ones finish. Paused downloads, torrents choosing their files and seeding torrents don't count. The order: Move to top, up, down and bottom, in the right-click menu or the toolbar, change which queued download starts next. Start new downloads at once (on by default): off, new downloads wait in the queue until you start them. Add paused in the Add dialog does the same for one download. Speed: a limit for all direct downloads together is in the same settings; torrents have their own, under BitTorrent. A download can have its own limit too (Add a download)."
+     "text": "Simultaneous downloads (2 by default, up to 32) sets how many download at the same time. The others wait as Queued and start, in the list's order, as running ones finish. Paused downloads, torrents choosing their files and seeding torrents don't count. A torrent that finds no peers and gets no data for 5 minutes shows Waiting for peers and lets the next download have its place. It keeps looking for peers; when it finds some, it carries on if a place is free, or else waits as Queued at its place in the list, without stopping another download. The order: Move to top, up, down and bottom, in the right-click menu or the toolbar, change which queued download starts next. Start new downloads at once (on by default): off, new downloads wait in the queue until you start them. Add paused in the Add dialog does the same for one download. Speed: a limit for all direct downloads together is in the same settings; torrents have their own, under BitTorrent. A download can have its own limit too (Add a download)."
     },
     {
      "anchor": "the-schedule",

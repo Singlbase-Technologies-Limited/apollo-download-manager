@@ -275,7 +275,7 @@ export function statusHelp(d: DownloadRecord, opts: { needsLogin?: boolean; maxC
     case 'retrying':
       return `${d.error?.message ? `${d.error.message} ` : ''}It tries again by itself. ${DETAILS}`;
     case 'stalled':
-      return isTorrent ? `No peer is sending data; it carries on when one does. ${DETAILS}` : `The server has sent no data for a while; it reconnects by itself. ${DETAILS}`;
+      return isTorrent ? `No peers and no data for 5 minutes, so it let the next download have its place. It keeps looking, and once it finds peers it carries on, or waits its turn for a free place. ${DETAILS}` : `The server has sent no data for a while; it reconnects by itself. ${DETAILS}`;
     case 'completed':
       if (d.torrent?.seedQueued) return `Finished, and waiting for a free seeding slot. ${(d.fileCount ?? 0) > 1 ? 'Double-click to open its folder.' : 'Double-click to open the file.'}`;
       return (d.fileCount ?? 0) > 1 ? 'Finished. Double-click to open its folder.' : 'Finished. Double-click to open the file.';
