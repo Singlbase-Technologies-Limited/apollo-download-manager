@@ -95,6 +95,15 @@ describe('download list logic', () => {
     expect(statusLabel(makeRecord({ status: 'queued', waitsUntil: null }), now)).toBe('Queued');
   });
 
+  it('no longer promises a start time that has passed while it waits for a free place (#598)', () => {
+    const now = new Date(2026, 11, 9, 23, 26).getTime();
+    const passed = makeRecord({ status: 'queued', waitsUntil: { reason: 'chosenTime', at: '2026-12-09T23:24' } });
+    expect(statusLabel(passed, now)).toBe('Queued');
+    const help = statusHelp(passed, { maxConcurrent: 2, now });
+    expect(help).toContain('start time you chose has passed');
+    expect(help).toContain('2 downloads');
+  });
+
   describe('waiting for the network (#318)', () => {
     const waiting = makeRecord({ status: 'waitingForNetwork' });
 
@@ -235,6 +244,11 @@ describe('statusHelp', () => {
   it('says where a paused download carries on from', () => {
     const paused = makeRecord({ status: 'paused', progress: { ...progress, completedBytes: 448 * 1024 * 1024, totalBytes: 1024 ** 3 } });
     expect(statusHelp(paused, {})).toContain('448');
+  });
+
+  it('doesn’t promise to carry on where the server may make it start again (#598)', () => {
+    const paused = makeRecord({ status: 'paused', progress: { ...progress, completedBytes: 448 * 1024 * 1024, totalBytes: 1024 ** 3 } });
+    expect(statusHelp(paused, {})).toContain('if the server allows it; otherwise it starts again');
   });
 
   it('puts the login first when the server asks for one', () => {
