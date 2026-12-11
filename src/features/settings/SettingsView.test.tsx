@@ -104,6 +104,17 @@ describe('settings (V1)', () => {
     await waitFor(() => { expect(state.settings.appearance.timeFormat).toBe('twelveHour'); });
   });
 
+  it('says which stop time is midnight in the time format chosen (#601)', async () => {
+    installFakeBackend();
+    const user = await openSettings('Queue and performance');
+    expect(await screen.findByText(/00:00 is midnight/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Appearance' }));
+    await chooseOption(user, await screen.findByLabelText('Time format'), '12-hour (2:30 PM)');
+    await user.click(screen.getByRole('button', { name: 'Queue and performance' }));
+    expect(await screen.findByText(/12:00\sAM is midnight/)).toBeTruthy();
+    expect(screen.queryByText(/00:00 is midnight/)).toBeNull();
+  });
+
   it('chooses the schedule’s times, and says when it next runs (#350)', async () => {
     const state = installFakeBackend({
       snapshot: { ...emptySnapshot(), schedule: { opens: '2026-10-20T02:00', closes: '2026-10-20T07:00', open: false } },

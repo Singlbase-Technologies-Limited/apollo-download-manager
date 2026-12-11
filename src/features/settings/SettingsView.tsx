@@ -27,7 +27,7 @@ import { BrowserSetup } from './BrowserSetup';
 import { Action, Choice, Group, Num, Text, TimeSetting, Toggle } from './fields';
 import { searchSettings } from './settingsIndex';
 import { useDownloadsStore } from '../../stores/downloads';
-import { formatWhen, formatWindow } from '../../lib/format';
+import { formatClock, formatWhen, formatWindow } from '../../lib/format';
 
 const SECTIONS: { id: SettingsSection; label: string }[] = [
   { id: 'general', label: 'General' },
@@ -445,7 +445,7 @@ function PerformanceSection({ s, patch }: { s: Settings; patch: Patch }) {
         <Toggle title="Use the schedule" checked={q.schedule.enabled} onChange={(v) => { patch((x) => ({ ...x, queue: { ...x.queue, schedule: { ...x.queue.schedule, enabled: v } } })); }} />
         <ScheduleNext enabled={q.schedule.enabled} />
         <TimeSetting title="Start" value={q.schedule.startTime} onChange={(v) => { patch((x) => ({ ...x, queue: { ...x.queue, schedule: { ...x.queue.schedule, startTime: v } } })); }} />
-        <TimeSetting title="Stop" description="Before the start, it stops the next day; 00:00 is midnight." value={q.schedule.stopTime ?? '00:00'} onChange={(v) => { patch((x) => ({ ...x, queue: { ...x.queue, schedule: { ...x.queue.schedule, stopTime: v } } })); }} />
+        <TimeSetting title="Stop" description={`Before the start, it stops the next day; ${formatClock('00:00')} is midnight.`} value={q.schedule.stopTime ?? '00:00'} onChange={(v) => { patch((x) => ({ ...x, queue: { ...x.queue, schedule: { ...x.queue.schedule, stopTime: v } } })); }} />
         <div className="flex flex-wrap gap-3 py-2.5 text-xs">
           {DAYS.map((d, i) => (
             <Checkbox key={d} checked={q.schedule.days.includes(i)} onChange={(on) => { setDay(i, on); }}>

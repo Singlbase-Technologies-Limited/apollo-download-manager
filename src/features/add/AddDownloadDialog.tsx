@@ -28,7 +28,7 @@ import { SeedingFields } from '../torrents/SeedingFields';
 import { fileChoice, selectedSize, VERSION_LABEL } from '../torrents/torrentLogic';
 import { AddOutcomeFooter, AddOutcomeView } from './AddOutcomeView';
 import { plural, sortOutcome, type Outcome } from './outcome';
-import { expandLinks, linkKind, linkProblem, MAX_ADD, parseChecksum, parseHeaders, splitLinks } from './addLogic';
+import { expandLinks, linkForDisplay, linkKind, linkProblem, MAX_ADD, parseChecksum, parseHeaders, splitLinks } from './addLogic';
 import { StartAtFields } from '../../components/StartAtFields';
 import { nextFullHour } from '../../lib/format';
 
@@ -468,7 +468,7 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
                   expanded.error !== null
                     ? expanded.error
                     : firstInvalid !== undefined
-                    ? `${invalid.length === 1 ? '' : `${String(invalid.length)} links can’t be added. `}${firstInvalid}: ${linkProblem(firstInvalid, capabilities) ?? ''}`
+                    ? `${invalid.length === 1 ? '' : `${String(invalid.length)} links can’t be added. `}${linkForDisplay(firstInvalid)}: ${linkProblem(firstInvalid, capabilities) ?? ''}`
                     : tooMany
                       ? `At most ${String(MAX_ADD)} links can be added at once.`
                       : null
