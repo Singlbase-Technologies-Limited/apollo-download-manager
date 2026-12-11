@@ -201,6 +201,78 @@ fn a_torrents_peers_are_listed() {
     assert_eq!(engine.peers(TorrentId(999)), Err(ErrorCode::NotFound));
 }
 
+/// A BitTorrent peer on a plain TCP socket, for #560: it answers the helper's unencrypted
+/// handshake, then only waits, and says when the helper closed that connection. An encrypted
+/// attempt is turned away, so the helper tries again in plain text.
+fn tcp_peer() -> (u16, Receiver<&'static str>) {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let mut theirs = [0u8; 68];
+            if stream.read_exact(&mut theirs).is_err()
+                || &theirs[..20] != b"\x13BitTorrent protocol"
+            {
+                continue;
+            }
+            let mut ours = Vec::with_capacity(68);
+            ours.extend_from_slice(b"\x13BitTorrent protocol");
+            ours.extend_from_slice(&[0; 8]);
+            ours.extend_from_slice(&theirs[28..48]);
+            ours.extend_from_slice(b"-VT0000-560560560560");
+            if stream.write_all(&ours).is_err() {
+                continue;
+            }
+            let _ = tx.send("connected");
+            // Whatever the helper sends is read and dropped, until it closes the connection.
+            let mut buf = [0u8; 4096];
+            while matches!(stream.read(&mut buf), Ok(n) if n > 0) {}
+            let _ = tx.send("closed");
+            return;
+        }
+    });
+    (port, rx)
+}
+
+/// #560 (#471's setting: "they stop rather than use another"): choosing an adapter closes the
+/// peer connections already open; libtorrent applies the adapter to new sockets only. In the
+/// field, TCP connections over Wi-Fi went on downloading after torrents were bound to a VPN.
+#[test]
+fn choosing_an_adapter_closes_the_peer_connections_already_open() {
+    let adapter = velocity_core::adapters::network_adapters()
+        .unwrap()
+        .into_iter()
+        .find(|a| a.up && a.id != "lo" && !a.name.to_lowercase().contains("loopback"))
+        .expect("this test needs a connected network adapter other than loopback");
+    let name = "v1-multi";
+    let dir = Dir::new("adapter");
+    let (peer_port, peer) = tcp_peer();
+    let (mut engine, _events) = helper_with(OFF);
+    engine
+        .add(spec(file(name), &dir.0, vec![tracker(peer_port)]))
+        .unwrap();
+    assert_eq!(
+        peer.recv_timeout(Duration::from_secs(60)),
+        Ok("connected"),
+        "the helper reaches the peer over TCP"
+    );
+
+    engine
+        .set_settings(TorrentSettings {
+            network_adapter: Some(adapter.id.clone()),
+            ..OFF
+        })
+        .unwrap();
+    assert_eq!(
+        peer.recv_timeout(Duration::from_secs(20)),
+        Ok("closed"),
+        "the connection open before the adapter was chosen is closed"
+    );
+}
+
 /// V1's `extra_trackers`: trackers from the settings reach every torrent added from then on.
 #[test]
 fn extra_trackers_reach_new_torrents() {

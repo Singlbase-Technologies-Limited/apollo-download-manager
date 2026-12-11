@@ -1429,16 +1429,18 @@ impl TorrentEngine for LtEngine {
 
     fn set_settings(&mut self, settings: TorrentSettings) -> Result<(), ErrorCode> {
         settings.check()?;
-        let (moved, port) = {
+        let (moved, rebound, port) = {
             let state = self.shared.state();
             let moved = state.settings.listen_port != settings.listen_port;
+            // Another adapter: connections already open on the old one close too (#560).
+            let rebound = state.settings.network_adapter != settings.network_adapter;
             // Another setting changed: a random port picked before stays.
             let port = if moved {
                 listening_port(settings.listen_port)
             } else {
                 state.port
             };
-            (moved, port)
+            (moved, rebound, port)
         };
         let config = {
             let state = self.shared.state();
@@ -1448,6 +1450,12 @@ impl TorrentEngine for LtEngine {
             .session
             .apply_config(&config)
             .map_err(|_| ErrorCode::InvalidInput)?;
+        if rebound {
+            self.shared
+                .session
+                .reconnect_peers()
+                .map_err(|_| ErrorCode::Internal)?;
+        }
         let mut state = self.shared.state();
         state.port = port;
         let old = &state.settings;
