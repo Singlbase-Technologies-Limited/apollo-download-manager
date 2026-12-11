@@ -125,6 +125,22 @@ export function linkKind(link: string): 'http' | 'ftp' | 'sftp' | 'magnet' | 'to
 }
 
 /**
+ * `link` as a message may repeat it: a user name and password inside it are taken out, so a refusal
+ * never puts the password on screen (#601). Any other link is returned exactly as given.
+ */
+export function linkForDisplay(link: string): string {
+  try {
+    const u = new URL(link);
+    if (u.username === '' && u.password === '') return link;
+    u.username = '';
+    u.password = '';
+    return u.href;
+  } catch {
+    return link;
+  }
+}
+
+/**
  * Why `link` can't be added, in words for the user, or `null`. `capabilities` are the transfer
  * engine's: a protocol it lacks is refused with the reason, before anything is sent.
  */

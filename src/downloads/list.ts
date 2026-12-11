@@ -1,5 +1,5 @@
 import type { DownloadRecord, DownloadStatus } from '../contract';
-import { formatDuration, formatTransferredBytes, formatWhen } from '../lib/format';
+import { formatDuration, formatTransferredBytes, formatWhen, parseLocal } from '../lib/format';
 import { fileNameFromUrl } from '../naming';
 import { matchesView, type ListView } from './views';
 
@@ -219,8 +219,8 @@ export function statusLabel(d: DownloadRecord, now: number, opts: { needsLogin?:
     const left = secondsToRetry(d.retryAtMs, now);
     return left > 0 ? `Retrying in ${formatDuration(left)}` : 'Retrying now';
   }
-  // Waiting for its own start time or for the schedule's window (#350).
-  if (d.status === 'queued' && d.waitsUntil) {
+  // Waiting for its own start time or for the schedule's window (#350); a time that has passed promises nothing (#598).
+  if (d.status === 'queued' && d.waitsUntil && !startTimePassed(d, now)) {
     if (d.waitsUntil.reason === 'scheduleNeverOpens') return 'Schedule never opens';
     const when = formatWhen(d.waitsUntil.at, new Date(now));
     return d.waitsUntil.reason === 'chosenTime' ? `Starts ${when}` : `Scheduled: ${when}`;
@@ -232,6 +232,13 @@ export function statusLabel(d: DownloadRecord, now: number, opts: { needsLogin?:
   return STATUS_LABEL[d.status];
 }
 
+/** Whether a queued download's own start time has passed, so it now waits only for a free place (#598). */
+function startTimePassed(d: DownloadRecord, now: number): boolean {
+  if (d.waitsUntil?.reason !== 'chosenTime') return false;
+  const at = parseLocal(d.waitsUntil.at);
+  return at !== null && at.getTime() <= now;
+}
+
 const DETAILS = 'Double-click for details.';
 
 /**
@@ -239,25 +246,29 @@ const DETAILS = 'Double-click for details.';
  * (DownloadTable: a finished download opens, a torrent choosing files chooses them, any other shows its details).
  * `maxConcurrent` is Settings' number of simultaneous downloads, when known.
  */
-export function statusHelp(d: DownloadRecord, opts: { needsLogin?: boolean; maxConcurrent?: number }): string {
+export function statusHelp(d: DownloadRecord, opts: { needsLogin?: boolean; maxConcurrent?: number; now?: number }): string {
   if (opts.needsLogin) return `The server asks for a login. Sign in from its details. ${DETAILS}`;
   const isTorrent = d.kind === 'torrent' || d.kind === 'magnet';
   switch (d.status) {
     case 'queued':
-      if (d.waitsUntil?.reason === 'chosenTime') return `Waits for the start time you chose. ${DETAILS}`;
+    {
+      const passed = opts.now !== undefined && startTimePassed(d, opts.now);
+      if (d.waitsUntil?.reason === 'chosenTime' && !passed) return `Waits for the start time you chose. ${DETAILS}`;
       // #593 (PO decision): a schedule that never opens is said, never a silent "waits for its turn".
       if (d.waitsUntil?.reason === 'scheduleNeverOpens') return `Waits for the schedule, which never opens. Change it in Settings, Queue and performance. ${DETAILS}`;
       if (d.waitsUntil?.reason === 'schedule') return `Waits for the schedule to allow downloads (Settings, Queue and performance). ${DETAILS}`;
+      const since = passed ? 'The start time you chose has passed. ' : '';
       return opts.maxConcurrent
-        ? `Waits for its turn: ${String(opts.maxConcurrent)} downloads run at once (Settings, Queue and performance). ${DETAILS}`
-        : `Waits for its turn to start. ${DETAILS}`;
+        ? `${since}Waits for its turn: ${String(opts.maxConcurrent)} downloads run at once (Settings, Queue and performance). ${DETAILS}`
+        : `${since}Waits for its turn to start. ${DETAILS}`;
+    }
     case 'connecting':
       return `Connecting to the server. ${DETAILS}`;
     case 'downloading':
       return `Downloading. ${DETAILS}`;
     case 'paused':
       return d.progress.completedBytes > 0
-        ? `Paused. Resume carries on from ${formatTransferredBytes(d.progress.completedBytes)}. ${DETAILS}`
+        ? `Paused. Resume carries on from ${formatTransferredBytes(d.progress.completedBytes)} if the server allows it; otherwise it starts again. ${DETAILS}`
         : `Paused. Resume starts it. ${DETAILS}`;
     case 'verifying':
       return `Checking the downloaded data. ${DETAILS}`;
