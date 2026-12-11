@@ -219,6 +219,43 @@ fn without_content_disposition_the_final_url_names_the_file() {
 }
 
 #[test]
+fn a_name_without_an_extension_gets_the_one_its_content_type_gives() {
+    // #605 (H17, H30): `webp` served as image/webp, and a server name without one, as browsers do.
+    let data = seeded_bytes(40_000, 7);
+    for (disposition, want) in [
+        (None, "webp.webp"),
+        (Some("attachment; filename=\"report\""), "report.webp"),
+        (Some("attachment; filename=\"keep.bin\""), "keep.bin"),
+    ] {
+        let server = TestServer::start(
+            vec![("webp".into(), data.clone())],
+            ServerOptions {
+                file_headers: FileHeaders {
+                    content_disposition: disposition.map(str::to_owned),
+                    content_type: Some("image/webp".to_owned()),
+                    ..FileHeaders::default()
+                },
+                ..ServerOptions::default()
+            },
+        );
+        for (mode, mut engine) in engines() {
+            let dir = Dir::new(&format!("typed-{want}-{}", mode.replace(' ', "-")));
+            let events = engine.subscribe();
+            let id = engine
+                .add(unnamed(server.url("webp"), dir.downloads()))
+                .expect("add");
+            let done = finished(&events, id);
+            completed(mode, &done);
+            assert_eq!(done.file_name.as_deref(), Some(want), "{mode}");
+            assert!(
+                std::fs::read(dir.downloads().join(want)).unwrap() == data,
+                "{mode}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_taken_name_gets_a_free_one_and_the_old_file_is_untouched() {
     let data = seeded_bytes(60_000, 43);
     let server = serve_named("get", &data, Some("attachment; filename=report.pdf"));

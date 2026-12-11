@@ -51,6 +51,7 @@ A spec without a `fileName` downloads into its folder, and the server's first an
 1. The `Content-Disposition` header (RFC 6266): `filename*` (RFC 8187, UTF-8 or ISO-8859-1) wins over `filename`. Any path in it is dropped, so `../../x.sh` gives `x.sh`.
 2. Else the final URL's last path segment, after redirects, percent-decoded.
 3. Else `download`.
+4. A name without an extension then gets the one its `Content-Type` gives, as browsers do (#605): `webp` served as `image/webp` is saved as `webp.webp`, and `report` from `Content-Disposition` as a PDF as `report.pdf`. A name that has an extension is never changed. The table in [`naming.rs`](../crates/velocity-core/src/naming.rs) (`with_extension_for`) covers archives, disk images, packages, programs (`.exe`, `.msi`, as browsers do; PO decision on #605), documents, text, images, audio and video. `application/octet-stream` and types not in it give none.
 
 The name is then sanitised ([`naming.rs`](../crates/velocity-core/src/naming.rs), ported from V1): separators, control characters and `< > : " | ? *` become `_`, leading dots and trailing dots and spaces go, Windows device names such as `CON.txt` get a `_` in front, a name ending in `.vdmpart` gets one at the end, and the name is cut to 240 bytes, keeping its extension. When the name is taken by a file, a link or a part file, the first free `name (n).ext` is used, n from 1 to 9999 (PO decision on #40), so no file is ever replaced.
 

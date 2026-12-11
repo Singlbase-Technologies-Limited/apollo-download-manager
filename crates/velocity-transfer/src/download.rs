@@ -28,8 +28,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use velocity_core::domain::{DownloadStatus, FailureClass, TransferError, Verification};
 use velocity_core::naming::{
-    file_name_from_content_disposition, file_name_from_url, free_file_name, FALLBACK_FILE_NAME,
-    PART_FILE_SUFFIX,
+    file_name_from_content_disposition, file_name_from_url, free_file_name, with_extension_for,
+    FALLBACK_FILE_NAME, PART_FILE_SUFFIX,
 };
 use velocity_core::transfer::{
     Checkpoint, Checksum, HashAlgorithm, PieceHashes, Preallocation, Resume, CHECKPOINT_FORMAT,
@@ -3244,12 +3244,18 @@ impl NameSource {
     }
 
     /// The `Content-Disposition` name, else the URL's last segment, else the fallback; sanitised.
+    /// One without an extension gets the one its `Content-Type` gives, as browsers do (#605).
     fn file_name(&self) -> String {
-        self.disposition
+        let name = self
+            .disposition
             .as_deref()
             .and_then(file_name_from_content_disposition)
             .or_else(|| file_name_from_url(&self.url))
-            .unwrap_or_else(|| FALLBACK_FILE_NAME.to_owned())
+            .unwrap_or_else(|| FALLBACK_FILE_NAME.to_owned());
+        match &self.content_type {
+            Some(media_type) => with_extension_for(&name, media_type),
+            None => name,
+        }
     }
 }
 

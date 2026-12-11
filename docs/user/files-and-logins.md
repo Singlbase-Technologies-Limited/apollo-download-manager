@@ -8,6 +8,7 @@ See also, for developers: [how file names and folders are chosen](../FILE_NAMING
 
 - **No file is ever overwritten.** If a file appears at a download's name while it downloads, from V1 or any other program, Apollo Download Manager keeps it and stops the download: "the destination file already exists; it is never replaced".
 - **While downloading,** the data goes to `<name>.vdmpart` beside the final file, which gets its name only once the download is complete and, with a checksum, verified.
+- **A name without an extension** gets the one the server's file type gives, as browsers do: a file the server sends as a ZIP archive is saved as `name.zip`, and one it sends as a Windows program as `name.exe`. A name that already has an extension is kept as it is.
 - **Where a download goes:** the folder you chose, or its category's folder ([Categories](categories.md#where-a-download-goes)).
 - **Look-alike names:** two names that look the same but are typed differently are two files. On Windows, names that differ only in upper and lower case are the same file.
 - **Long paths:** downloads into folders deeper than Windows' old 260-character limit work.
