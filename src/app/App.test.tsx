@@ -524,4 +524,20 @@ describe('the Categories screen', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect((await within(dialog).findByRole('alert')).textContent).toBe(ERROR_MESSAGES.NAME_TAKEN);
   });
+
+  // #599 (PO decision: warn, keep the order): an extension another category has goes to the one listed first.
+  it('warns that an extension another category has still goes there', async () => {
+    const user = userEvent.setup();
+    installFakeBackend();
+    renderApp();
+    await user.click(await screen.findByRole('button', { name: 'Categories' }));
+    await user.click(await screen.findByRole('button', { name: 'New category' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New category' });
+    const builtIn = (fixture('category.json') as { name: string }).name;
+    await user.type(within(dialog).getByRole('textbox', { name: 'File extensions' }), 'pdf mp3');
+    expect(await within(dialog).findByText(`pdf is also in ${builtIn}; ${builtIn} wins.`)).toBeTruthy();
+    await user.clear(within(dialog).getByRole('textbox', { name: 'File extensions' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'File extensions' }), 'mp3');
+    expect(within(dialog).queryByText(/is also in/)).toBeNull();
+  });
 });

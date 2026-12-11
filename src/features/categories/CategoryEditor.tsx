@@ -11,8 +11,8 @@ import { CategoryIconSchema, type Category, type CategoryIcon } from '../../cont
 import { api, type CategoryInput } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import { toApiError } from '../../lib/errors';
-import { keys } from '../../lib/queries';
-import { parseExtensions } from './parseExtensions';
+import { keys, useCategories } from '../../lib/queries';
+import { extensionOverlaps, overlapText, parseExtensions } from './parseExtensions';
 
 // V1's colours, which match Rust's `#rrggbb` rule.
 const COLORS = ['#2563eb', '#0e7490', '#16a34a', '#ca8a04', '#ea580c', '#dc2626', '#c026d3', '#7c3aed', '#64748b'] as const;
@@ -44,6 +44,10 @@ export function CategoryEditor({ category, onClose }: { category: Category | nul
       setBrowseError(toApiError(e).message);
     }
   };
+
+  // #599 (PO decision): sharing an extension is allowed, and says which category takes its files.
+  const categories = useCategories().data ?? [];
+  const overlaps = extensionOverlaps(parseExtensions(extensions), category?.id ?? null, categories);
 
   const failure = save.isError ? toApiError(save.error).message : browseError;
 
@@ -107,6 +111,13 @@ export function CategoryEditor({ category, onClose }: { category: Category | nul
         <Field label="File extensions" hint="Separated by spaces or commas, for example “zip 7z rar”.">
           {(p) => <Input {...p} value={extensions} onChange={(e) => { setExtensions(e.target.value); }} placeholder="zip 7z rar" />}
         </Field>
+        {overlaps.length > 0 ? (
+          <div role="status" className="space-y-0.5 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning">
+            {overlaps.map((o) => (
+              <p key={o.extensions.join(' ')}>{overlapText(o)}</p>
+            ))}
+          </div>
+        ) : null}
         <Field label="Save to" hint="Leave it empty for the default folder, in a subfolder named after the category when that setting is on.">
           {(p) => (
             <div className="flex gap-2">
