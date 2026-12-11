@@ -219,21 +219,31 @@ impl Manager {
         on_conflict: OnConflict,
     ) -> Result<Placement, ErrorCode> {
         let (check, subfolder) = self.checked(url, choice)?;
-        let file_name = if check.file_exists || check.partial_download_exists {
+        let typed = choice
+            .file_name
+            .as_deref()
+            .is_some_and(|t| !t.trim().is_empty());
+        let (file_name, shown_name) = if check.file_exists || check.partial_download_exists {
             match on_conflict {
                 OnConflict::Ask => return Ok(Placement::Conflict(check)),
                 OnConflict::Rename => {
-                    Some(check.suggested_name.clone().ok_or(ErrorCode::FileExists)?)
+                    let free = check.suggested_name.clone().ok_or(ErrorCode::FileExists)?;
+                    (Some(free.clone()), Some(free))
                 }
             }
+        } else if typed {
+            (check.file_name.clone(), check.file_name)
         } else {
-            check.file_name
+            // The server names it, as browsers do (#568, PO decision); the link's name stands in
+            // until then, and chose the category and the folder.
+            (None, check.file_name)
         };
         let directory = PathBuf::from(check.directory);
         ready_folder(&directory, subfolder, check.directory_exists)?;
         Ok(Placement::Placed(Place {
             directory,
             file_name,
+            shown_name,
             category_id: check.category_id,
         }))
     }
@@ -279,6 +289,7 @@ impl Manager {
         Ok(Placement::Placed(Place {
             directory: resolved.directory,
             file_name: None,
+            shown_name: None,
             category_id,
         }))
     }

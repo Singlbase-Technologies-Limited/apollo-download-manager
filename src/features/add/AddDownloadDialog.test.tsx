@@ -110,6 +110,8 @@ describe('the Add download dialog', () => {
     await user.clear(links);
     await paste(user, links, 'https://example.com/docs/report.pdf');
     expect(name().placeholder).toBe('report.pdf');
+    // #568: with no name typed, the name the server sends wins over the link's.
+    expect(within(dialog).getByText('If the server sends a name, that name is used.')).toBeTruthy();
     await user.type(name(), 'Annual report');
     expect(await within(dialog).findByText('Saved as “Annual report.pdf”')).toBeTruthy();
     await waitFor(() => {

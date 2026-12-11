@@ -159,6 +159,24 @@ fn a_script_link_takes_its_utf8_name_from_content_disposition() {
 }
 
 #[test]
+fn the_servers_name_wins_over_the_links_own_name() {
+    // #568: a link ending in a file name, with no name typed, is saved under the name the server gives.
+    let data = seeded_bytes(60_000, 43);
+    let server = serve_named("x.bin", &data, Some("attachment; filename=\"y.bin\""));
+    for (mode, mut engine) in engines() {
+        let dir = Dir::new(&format!("server-name-{}", mode.replace(' ', "-")));
+        let events = engine.subscribe();
+        let id = engine
+            .add(unnamed(server.url("x.bin"), dir.downloads()))
+            .expect("add");
+        let done = finished(&events, id);
+        completed(mode, &done);
+        assert_eq!(done.file_name.as_deref(), Some("y.bin"), "{mode}");
+        assert_eq!(dir.names(), ["y.bin"], "{mode}");
+    }
+}
+
+#[test]
 fn a_malicious_name_is_sanitised_and_stays_in_its_folder() {
     let data = seeded_bytes(50_000, 41);
     for (disposition, saved) in [

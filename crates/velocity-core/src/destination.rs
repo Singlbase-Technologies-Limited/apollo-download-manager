@@ -177,8 +177,12 @@ impl OnConflict {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
     pub directory: PathBuf,
-    /// `None` when the server will name the file.
+    /// The name the engine saves under: one the user typed or chose; `None` when the server will
+    /// name the file (#568).
     pub file_name: Option<String>,
+    /// The name shown until the server names the file: the link's (#568). The same as
+    /// `file_name` when that is given.
+    pub shown_name: Option<String>,
     pub category_id: Option<String>,
 }
 

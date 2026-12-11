@@ -518,7 +518,9 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
                     ? 'Each link names its own file.'
                     : typedName?.ok && typedName.name !== null && typedName.name !== fileName.trim()
                       ? `Saved as “${typedName.name}”`
-                      : undefined
+                      : fileName.trim() === '' && linkName?.ok && linkName.name !== null
+                        ? 'If the server sends a name, that name is used.'
+                        : undefined
               }
               error={typedName && !typedName.ok ? 'This name can’t be used for a file.' : null}
             >
