@@ -303,6 +303,56 @@ fn passes_on_what_a_download_went_through_for_the_log() {
 }
 
 #[test]
+fn a_download_with_mirrors_reports_how_each_source_served_it() {
+    // #564: the snapshot says, by host, which sources served it, until it completes.
+    let data = seeded_bytes(600_000, 33);
+    let a = TestServer::start(
+        vec![("f.bin".into(), data.clone())],
+        ServerOptions::default(),
+    );
+    let b = TestServer::start(
+        vec![("f.bin".into(), data.clone())],
+        ServerOptions::default(),
+    );
+    let host = |url: &str| {
+        url.split("://")
+            .nth(1)
+            .unwrap()
+            .split('/')
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    for (mode, mut engine) in engines() {
+        let dir = Dir::new(&format!("sources-{}", mode.replace(' ', "-")));
+        let events = engine.subscribe();
+        let mut s = spec(a.url("f.bin"), dir.0.join("out.bin"));
+        s.urls.push(b.url("f.bin"));
+        let id = engine.add(s).expect("add");
+        let done = wait_for(&events, id, |s| {
+            matches!(s, DownloadStatus::Completed | DownloadStatus::Failed)
+        });
+        assert_eq!(
+            done.status,
+            DownloadStatus::Completed,
+            "{mode}: {:?}",
+            done.error
+        );
+        assert_eq!(
+            done.sources
+                .iter()
+                .map(|u| (u.host.clone(), u.lead))
+                .collect::<Vec<_>>(),
+            [
+                (host(&a.url("f.bin")), true),
+                (host(&b.url("f.bin")), false)
+            ],
+            "{mode}"
+        );
+    }
+}
+
+#[test]
 fn checks_a_checksum_before_reporting_completion() {
     use sha2::{Digest, Sha256};
     let data = seeded_bytes(400_000, 46);

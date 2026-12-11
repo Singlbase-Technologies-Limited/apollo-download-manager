@@ -395,6 +395,7 @@ fn events_for_unknown_transfers_are_ignored() {
         retry_at_ms: None,
         started_over: None,
         announced_mirrors: Vec::new(),
+        sources: Vec::new(),
     };
     stray.progress.completed_bytes = 999;
     control.emit(TransferEvent::Changed { snapshot: stray });
@@ -1417,6 +1418,48 @@ mod persistence {
         m.pause(&id).unwrap();
         m.pump(T0 + 12_000);
         assert_eq!(m.get(&id).unwrap().seconds_left, None);
+    }
+
+    #[test]
+    fn which_sources_served_a_download_is_kept_and_survives_a_restart() {
+        // #564 (PO decision "Keep it"): the details of a finished download still say which
+        // mirrors served it, after a restart too.
+        use crate::domain::{SourceUse, SourceUseState};
+        let (mut m, control, db) = with_database();
+        let id = m.add(DownloadKind::Http, spec(), T0).unwrap();
+        m.pump(T0);
+        let sources = vec![
+            SourceUse {
+                host: "example.com".to_owned(),
+                lead: true,
+                unencrypted: false,
+                state: SourceUseState::Used,
+                reason: None,
+                bytes: 3_000,
+            },
+            SourceUse {
+                host: "mirror.example.org".to_owned(),
+                lead: false,
+                unencrypted: false,
+                state: SourceUseState::Unproven,
+                reason: None,
+                bytes: 0,
+            },
+        ];
+        control.emit(TransferEvent::Changed {
+            snapshot: TransferSnapshot {
+                status: DownloadStatus::Downloading,
+                sources: sources.clone(),
+                ..control.snapshot(TransferId(1))
+            },
+        });
+        m.pump(T0 + 1_000);
+        assert_eq!(m.get(&id).unwrap().sources, sources);
+        control.complete(TransferId(1));
+        m.pump(T0 + 2_000);
+        assert_eq!(m.get(&id).unwrap().sources, sources, "kept once finished");
+        let again = Manager::open(Box::new(FakeTransfer::new()), Arc::clone(&db)).unwrap();
+        assert_eq!(again.get(&id).unwrap().sources, sources);
     }
 
     #[test]

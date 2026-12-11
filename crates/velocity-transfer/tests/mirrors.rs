@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
-use velocity_core::domain::{FailureClass, Verification};
+use velocity_core::domain::{FailureClass, SourceUseState, Verification};
 use velocity_core::naming::PART_FILE_SUFFIX;
 use velocity_core::transfer::{Checksum, HashAlgorithm, PieceHashes, TransferNote};
 use velocity_curl::{CurlLoop, Libcurl, LoopOptions, RequestOptions};
@@ -221,6 +221,62 @@ fn a_mirror_that_joins_and_one_that_is_dropped_are_noted_for_the_log() {
             TransferNote::MirrorJoined { host: h } | TransferNote::MirrorDropped { host: h, .. } if *h == host(&urls[0])
         )),
         "the download's own link isn't a mirror: {notes:?}"
+    );
+}
+
+#[test]
+fn which_source_served_and_why_one_was_dropped_is_reported_by_host() {
+    // #564: the download says, by host only, which sources served it and why one didn't.
+    let data = seeded_bytes(1 << 20, 60);
+    let good = serve(&data, ServerOptions::default());
+    let joining = serve(&data, ServerOptions::default());
+    let refusing = serve(
+        &data,
+        ServerOptions {
+            range_mode: RangeMode::Status(403),
+            ..ServerOptions::default()
+        },
+    );
+    let dir = Dir::new("mirror-uses");
+    let urls = [
+        good.url("f.bin"),
+        joining.url("f.bin"),
+        refusing.url("f.bin"),
+    ];
+    let reports = Arc::new(Mutex::new(Vec::new()));
+    let r = Arc::clone(&reports);
+    let control = Control::default().with_sources(move |uses| r.lock().unwrap().push(uses));
+    run(&urls, &dir, &pieces(&data), &control).expect("it completes");
+    let last = reports.lock().unwrap().last().cloned().expect("a report");
+    let host = |url: &str| {
+        url.split("://")
+            .nth(1)
+            .unwrap()
+            .split('/')
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(
+        last.iter()
+            .map(|u| (u.host.clone(), u.lead))
+            .collect::<Vec<_>>(),
+        urls.iter()
+            .enumerate()
+            .map(|(i, u)| (host(u), i == 0))
+            .collect::<Vec<_>>()
+    );
+    assert!(last[0].bytes > 0, "{last:?}");
+    assert_eq!(last[2].bytes, 0, "{last:?}");
+    assert_eq!(last[0].state, SourceUseState::Used);
+    assert_eq!(last[2].state, SourceUseState::Dropped);
+    assert!(
+        last[2].reason.as_deref().is_some_and(|r| r.contains("403")),
+        "{last:?}"
+    );
+    assert!(
+        last.iter().all(|u| u.unencrypted),
+        "the test servers are http://"
     );
 }
 

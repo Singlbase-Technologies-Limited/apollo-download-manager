@@ -272,6 +272,7 @@ impl Manager {
                 torrent: None,
                 file_count: None,
                 waits_until: None,
+                sources: Vec::new(),
             },
             job: Job::Torrent(Box::new(job)),
             running: false,

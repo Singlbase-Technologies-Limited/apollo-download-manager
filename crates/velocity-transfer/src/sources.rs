@@ -4,6 +4,8 @@
 
 use std::time::{Duration, Instant};
 
+use velocity_core::domain::{SourceUse, SourceUseState};
+
 use crate::validator::Representation;
 
 /// One source's place in [`Sources`]; 0 is the download's first URL.
@@ -483,6 +485,31 @@ impl Sources {
             .enumerate()
             .find(|(i, s)| *i != after.0 && !matches!(s.state, SourceState::Disabled(_)))
             .map(|(i, _)| SourceId(i))
+    }
+
+    /// How each source served the download, for the app (#564): by host and port only.
+    pub fn uses(&self) -> Vec<SourceUse> {
+        self.sources
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let (state, reason) = match &s.state {
+                    SourceState::Usable => (SourceUseState::Used, None),
+                    SourceState::Unproven => (SourceUseState::Unproven, None),
+                    SourceState::Disabled(why) => (SourceUseState::Dropped, Some(why.clone())),
+                };
+                let scheme = s.url.split_once("://").map_or("", |(scheme, _)| scheme);
+                SourceUse {
+                    host: crate::engine::host_of(&s.url),
+                    lead: i == self.lead.0,
+                    unencrypted: scheme.eq_ignore_ascii_case("http")
+                        || scheme.eq_ignore_ascii_case("ftp"),
+                    state,
+                    reason,
+                    bytes: s.bytes,
+                }
+            })
+            .collect()
     }
 
     pub fn report(&self) -> Vec<SourceReport> {

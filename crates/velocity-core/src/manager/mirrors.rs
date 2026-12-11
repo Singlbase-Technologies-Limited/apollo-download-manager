@@ -273,7 +273,8 @@ impl Manager {
             return Err(ErrorCode::InvalidInput);
         }
         let bytes = std::fs::read(&path).map_err(|_| ErrorCode::Io)?;
-        list.candidates(&bytes, link)
+        // The user's own country's mirrors first (#564).
+        list.candidates(&bytes, link, crate::region::home_country().as_deref())
     }
 }
 

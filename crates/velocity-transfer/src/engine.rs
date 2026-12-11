@@ -916,7 +916,8 @@ fn start_worker(shared: &Arc<Shared>, id: TransferId, resume: Option<Resume>) {
         let Some(entry) = state.transfers.get_mut(&id) else {
             return;
         };
-        let (reporter, namer, typer, restarter, announcer, noter) = (
+        let (reporter, namer, typer, restarter, announcer, noter, sourcer) = (
+            Arc::clone(shared),
             Arc::clone(shared),
             Arc::clone(shared),
             Arc::clone(shared),
@@ -936,6 +937,22 @@ fn start_worker(shared: &Arc<Shared>, id: TransferId, resume: Option<Resume>) {
             })
             // Passed on for the app's log (#604).
             .with_notes(move |note| lock(&noter.state).emit(TransferEvent::Noted { id, note }))
+            // Which sources served it, by host (#564). The byte counts ride along with the next
+            // announcement; a source's state changing is announced at once.
+            .with_sources(move |uses| {
+                let mut state = lock(&sourcer.state);
+                if let Some(entry) = state.transfers.get_mut(&id) {
+                    let news = entry.snapshot.sources.len() != uses.len()
+                        || entry.snapshot.sources.iter().zip(&uses).any(|(was, now)| {
+                            (&was.host, was.lead, was.state, &was.reason)
+                                != (&now.host, now.lead, now.state, &now.reason)
+                        });
+                    entry.snapshot.sources = uses;
+                    if news {
+                        state.changed(id);
+                    }
+                }
+            })
             .with_checkpoints(move |checkpoint| {
                 let mut state = lock(&reporter.state);
                 if let Some(entry) = state.transfers.get_mut(&id) {

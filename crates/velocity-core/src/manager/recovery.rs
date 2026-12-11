@@ -258,6 +258,7 @@ impl Manager {
                     torrent: None,
                     file_count,
                     waits_until: None,
+                    sources: stored.sources.clone(),
                 },
                 job,
                 running: false,
