@@ -2237,7 +2237,8 @@ fn fetch_ranges(
             .min(control.allowed())
             .min(throttled_to);
         if let Some(r) = ramp.as_mut() {
-            // Under a speed limit it halves, and names the limit when fewer reach it (#278).
+            // Under a speed limit it reaches, it takes the count the limit needs, and names the
+            // limit (#278, #602).
             r.set_limit(tightest_limit(control));
             r.step(now, received, ceiling, live.len() as u32, rtt);
         }

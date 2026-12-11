@@ -479,13 +479,49 @@ fn a_remembered_count_starts_the_download_there_and_one_more_is_tried_once() {
 }
 
 #[test]
+fn under_a_one_mib_limit_eight_connections_come_down_to_one() {
+    let _serial = one_at_a_time();
+    // #602 (field case H22): 8 asked for, limited to 1 MiB/s. The 8 reach the limit, so the ramp
+    // goes straight to one, kept once one still reaches it: about 12 s. Halving 8, 4, 2, 1 took
+    // about 24 s (#278). 48 MiB lasts about 48 s, room for a slow window measured again.
+    let data = seeded_bytes(48 * MIB, 55);
+    let server = TestServer::start(
+        vec![("f.bin".into(), data.clone())],
+        ServerOptions::default(),
+    );
+    let dir = Dir::new("limited-eight");
+    let written = Arc::new(AtomicU64::new(0));
+    let progress = Arc::clone(&written);
+    let control = Arc::new(
+        Control::with_progress(move |bytes, _| progress.store(bytes, Ordering::Release))
+            .with_limits(vec![velocity_curl::RateLimit::new(Some(MIB as u64))]),
+    );
+    let timeline = ramp_timeline_with_speed(&control, &written, server.sent_bytes());
+    let download = run(&server, &dir, ADAPTIVE, &control);
+    wait_until_showing(
+        Duration::from_secs(40),
+        "the limit holds it to one connection",
+        Some(&timeline),
+        || {
+            let now = control.connections_now();
+            now.active == 1 && matches!(now.tuned, Some((1, Tuning::SpeedLimit)))
+        },
+    );
+    let (dest, _) = download.join().unwrap();
+    assert!(
+        std::fs::read(dest).unwrap() == data,
+        "the file is the source"
+    );
+}
+
+#[test]
 fn under_a_speed_limit_a_download_keeps_only_the_connections_the_limit_needs() {
     let _serial = one_at_a_time();
     // #278: a download limited to 2 MiB/s from a server that isn't throttled. One loopback
-    // connection carries far more, so every count gives the limit's speed: the ramp halves to one
-    // and names the limit. 4 asked for: 4, 2, 1, about 14 s after a first window that isn't
-    // measured. On a busy runner one window can look slow, and the ramp tries 2 again before it
-    // settles, at about 32 s (#378), so the file outlasts that: 80 MiB at 2 MiB/s, about 40 s.
+    // connection carries far more, so every count gives the limit's speed: the ramp goes straight
+    // to one (#602) and names the limit. On a busy runner one window can look slow, and one is
+    // measured again before it settles (#378), so the file outlasts that: 80 MiB at 2 MiB/s,
+    // about 40 s.
     let data = seeded_bytes(80 * MIB, 54);
     let server = TestServer::start(
         vec![("f.bin".into(), data.clone())],

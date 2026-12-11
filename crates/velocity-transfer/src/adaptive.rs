@@ -60,9 +60,10 @@ pub enum Tuning {
 /// the dropped one comes back, the speed with it is measured afresh, and it is dropped and judged
 /// again. A second loss keeps it, and the ramp stops (#281).
 ///
-/// Under a speed limit, any count that reaches the limit gives the same speed, so it halves the
-/// count instead, until a halving loses speed; from then on it goes one at a time (PO decision on
-/// #278).
+/// Under a speed limit the download reaches, any count gives the same speed, so it goes straight to
+/// the count the limit needs: what its speed per connection says, or one when it doesn't know it.
+/// A count that falls short of the limit twice takes what its own speed says is needed (PO
+/// decision on #602, after #278 halved).
 #[derive(Debug)]
 pub struct Ramp {
     policy: AdaptivePolicy,
@@ -79,8 +80,13 @@ pub struct Ramp {
     dropped_from: u32,
     /// The tightest speed limit on the download, in bytes per second (#278).
     limit: Option<u64>,
-    /// A drop has lost speed since the ramp started: it no longer halves.
-    lost: bool,
+    /// The count was set from the speed limit, and is measured against the limit, not against
+    /// the speed with more (#602).
+    jumped: bool,
+    /// A count set from the limit fell short once, and is being measured again.
+    jump_doubted: bool,
+    /// The speed per connection measured last while no limit held it back, in bytes per second.
+    pace: Option<f64>,
     /// The next window is the first after the count was set from outside, and isn't measured.
     warming: bool,
     /// The windows measured at this count, and the sum of their speeds.
@@ -117,7 +123,9 @@ impl Ramp {
             doubted: false,
             dropped_from: 1,
             limit: None,
-            lost: false,
+            jumped: false,
+            jump_doubted: false,
+            pace: None,
             warming: false,
             measured: 0,
             sum: 0.0,
@@ -187,24 +195,55 @@ impl Ramp {
     /// Whether the fastest window came within [`AdaptivePolicy::help_percent`] of the speed limit:
     /// then the limit, not the server, is what more connections couldn't beat.
     fn reaches_limit(&self) -> bool {
-        let short = 1.0 - f64::from(self.policy.help_percent) / 100.0;
-        matches!((self.limit, self.best), (Some(limit), Some(best)) if best >= limit as f64 * short)
+        matches!((self.reach(), self.best), (Some(reach), Some(best)) if best >= reach)
     }
 
     /// Sets the download's tightest speed limit. A changed one, set, lifted, raised or lowered,
     /// takes every connection again and judges again: a count held down by the old limit would
     /// stay down without it (#278).
+    ///
+    /// A limit set while it runs takes at once the count its speed per connection says the limit
+    /// needs, when that is fewer than the ceiling (#602).
     pub fn set_limit(&mut self, limit: Option<u64>) {
         if limit == self.limit {
             return;
         }
         self.limit = limit;
         if self.ceiling > 0 {
-            self.target = self.ceiling;
             self.holding = false;
             self.best = None;
             self.restart();
+            match self.pace.and_then(|pace| self.needed_at(pace)) {
+                Some(needed) if needed < self.ceiling => self.jump(needed),
+                _ => self.target = self.ceiling,
+            }
         }
+    }
+
+    /// The speed that counts as reaching the limit: within [`AdaptivePolicy::help_percent`] of it.
+    fn reach(&self) -> Option<f64> {
+        let short = 1.0 - f64::from(self.policy.help_percent) / 100.0;
+        self.limit.map(|limit| limit as f64 * short)
+    }
+
+    /// The connections that reach the limit at `pace` bytes per second each, within the ceiling.
+    fn needed_at(&self, pace: f64) -> Option<u32> {
+        let reach = self.reach()?;
+        if pace <= 0.0 {
+            return None;
+        }
+        Some(((reach / pace).ceil() as u32).clamp(1, self.ceiling.max(1)))
+    }
+
+    /// Takes `count` connections, chosen from the limit, to be measured against it.
+    fn jump(&mut self, count: u32) {
+        self.dropped_from = self.ceiling.max(self.target);
+        self.target = count;
+        self.judging = false;
+        self.base = None;
+        self.remembered = false;
+        self.jumped = true;
+        self.jump_doubted = false;
     }
 
     /// Called at each step of the download with the body bytes received so far, the most
@@ -268,7 +307,8 @@ impl Ramp {
         self.base = None;
         self.judging = false;
         self.doubted = false;
-        self.lost = false;
+        self.jumped = false;
+        self.jump_doubted = false;
         self.warming = true;
         self.measured = 0;
         self.sum = 0.0;
@@ -292,6 +332,14 @@ impl Ramp {
         let mean = self.sum / f64::from(self.measured);
         self.measured = 0;
         self.sum = 0.0;
+        let reached = self.reach().is_some_and(|reach| mean >= reach);
+        if !reached {
+            self.pace = Some(mean / f64::from(self.target.max(1)));
+        }
+        if self.jumped {
+            self.judge_jump(mean, reached);
+            return;
+        }
         if let Some(without) = self.probing.take() {
             let gain = if without > 0.0 {
                 (mean - without) / without * 100.0
@@ -328,7 +376,6 @@ impl Ramp {
                     // The dropped connections seemed to help: they come back.
                     self.target = self.dropped_from;
                     self.judging = false;
-                    self.lost = true;
                     if self.doubted {
                         // It helped twice: it stays, and the ramp stops.
                         self.settle(base);
@@ -344,21 +391,42 @@ impl Ramp {
                 self.doubted = false;
                 self.base = Some(base.max(mean));
             }
+            // The first count measured reaches the limit: any count would, so it goes to the
+            // one the limit needs (#602).
+            _ if reached && self.target > 1 && self.probing.is_none() => {
+                self.jump(1);
+                return;
+            }
             // The first count measured: the speed to keep.
             _ => self.base = Some(mean),
         }
         self.drop_one();
     }
 
-    /// Drops a connection to be judged, or half of them under a speed limit, or stops at one.
+    /// Ends the measure of a count chosen from the limit, at `mean` bytes per second.
+    fn judge_jump(&mut self, mean: f64, reached: bool) {
+        if reached || self.target >= self.dropped_from {
+            self.jumped = false;
+            self.jump_doubted = false;
+            self.settle(mean);
+        } else if !self.jump_doubted {
+            // Once may be a slow stretch (#281): it is measured again.
+            self.jump_doubted = true;
+        } else {
+            // Short twice: the count its own speed says the limit needs, at least one more.
+            self.jump_doubted = false;
+            let needed = self
+                .needed_at(mean / f64::from(self.target.max(1)))
+                .unwrap_or(self.dropped_from);
+            self.target = needed.max(self.target + 1).min(self.dropped_from);
+        }
+    }
+
+    /// Drops a connection to be judged, or stops at one.
     fn drop_one(&mut self) {
         if self.target > 1 {
             self.dropped_from = self.target;
-            self.target = if self.limit.is_some() && !self.lost {
-                self.target / 2
-            } else {
-                self.target - 1
-            };
+            self.target -= 1;
             self.judging = true;
         } else {
             self.judging = false;
@@ -615,12 +683,13 @@ mod tests {
     }
 
     #[test]
-    fn under_a_limit_it_halves_down_to_what_the_limit_needs() {
-        // #278: limited to 1 MB/s, any count gives the limit. One at a time took 7 judgments
-        // from 8 to 1, about 39 s on a real server; halving takes 3 (PO decision on #278).
+    fn under_a_limit_it_reaches_it_goes_straight_to_one_connection() {
+        // #602: limited to 1 MB/s, any count gives the limit. Halving took 3 judgments from 8 to
+        // 1, about 24 s (#278); a limit the download reaches now drops at once to one, which is
+        // kept when it still reaches the limit (PO decision on #602).
         let (mut ramp, mut clock) = start_limited(1_000_000);
-        let targets = run(&mut ramp, &mut clock, 9, 8, |_| 1_000_000);
-        assert_eq!(targets, [8, 8, 4, 4, 2, 2, 1, 1, 1]);
+        let targets = run(&mut ramp, &mut clock, 6, 8, |_| 1_000_000);
+        assert_eq!(targets, [8, 8, 1, 1, 1, 1]);
         assert!(ramp.settled());
         assert_eq!(
             ramp.why(8),
@@ -630,20 +699,62 @@ mod tests {
     }
 
     #[test]
-    fn under_a_limit_a_halving_that_loses_speed_comes_back_and_steps_one_at_a_time() {
-        // Limited to 3 MB/s from a server that gives one client 3 connections' worth: 4 keep the
-        // limit, 2 don't. The 4 come back, and the ramp goes on one at a time to the 3 needed.
+    fn under_a_limit_one_connection_that_falls_short_twice_climbs_to_what_it_measured_is_needed() {
+        // Limited to 3 MB/s from a server that gives each connection 1 MB/s, up to 3: one falls
+        // short, and is measured again, as a loss once may be a slow stretch (#281). Short again,
+        // it takes the count its speed says the limit needs, 3, and keeps it.
         let (mut ramp, mut clock) = start_limited(3_000_000);
-        let targets = run(&mut ramp, &mut clock, 17, 8, capped);
-        assert_eq!(targets, [8, 8, 4, 4, 2, 2, 4, 4, 3, 3, 2, 2, 3, 3, 2, 2, 3]);
-        assert_eq!(ramp.why(8), Some(Tuning::SpeedLimit));
+        let targets = run(&mut ramp, &mut clock, 9, 8, capped);
+        assert_eq!(targets, [8, 8, 1, 1, 1, 1, 3, 3, 3]);
+        assert!(ramp.settled());
+        assert_eq!((ramp.target(), ramp.why(8)), (3, Some(Tuning::SpeedLimit)));
+    }
+
+    #[test]
+    fn under_a_limit_one_slow_stretch_doesnt_take_more_connections() {
+        // The first windows at one connection are slow once: measured again, one reaches the limit.
+        let (mut ramp, mut clock) = start_limited(1_000_000);
+        let targets = run(
+            &mut ramp,
+            &mut clock,
+            8,
+            8,
+            in_window(4, 0.5, |_| 1_000_000),
+        );
+        assert_eq!(targets, [8, 8, 1, 1, 1, 1, 1, 1]);
+        assert!(ramp.settled());
+        assert_eq!((ramp.target(), ramp.why(8)), (1, Some(Tuning::SpeedLimit)));
+    }
+
+    #[test]
+    fn a_limit_set_while_it_runs_takes_at_once_the_connections_its_speed_says_are_needed() {
+        // #602 (field case H45): 8 connections of 1 MB/s each, then a limit. Its speed per
+        // connection says how many the limit needs: 1 for 1 MB/s, 3 for 2.5 MB/s.
+        for (limit, needed) in [(1_000_000, 1), (2_500_000, 3)] {
+            let (mut ramp, mut clock) = start();
+            run(&mut ramp, &mut clock, 12, 8, linear);
+            assert_eq!(
+                (ramp.target(), ramp.settled()),
+                (8, true),
+                "each connection helps"
+            );
+            ramp.set_limit(Some(limit));
+            assert_eq!(ramp.target(), needed, "{limit}: at once");
+            // The first window after the change isn't measured, and starts a tick late.
+            let targets = run(&mut ramp, &mut clock, 4, 8, |n| linear(n).min(limit));
+            assert_eq!(targets, [needed; 4], "{limit}");
+            assert!(ramp.settled(), "{limit}");
+            assert_eq!(ramp.why(8), Some(Tuning::SpeedLimit), "{limit}");
+        }
     }
 
     #[test]
     fn a_limit_the_download_doesnt_reach_isnt_the_reason() {
-        // Limited to 100 MB/s, from a server that gives 3 MB/s: the server holds it back.
+        // Limited to 100 MB/s, from a server that gives 3 MB/s: the server holds it back, and the
+        // ramp goes one at a time, as without a limit (#602).
         let (mut ramp, mut clock) = start_limited(100_000_000);
-        run(&mut ramp, &mut clock, 17, 8, capped);
+        let targets = run(&mut ramp, &mut clock, 20, 8, capped);
+        assert_eq!(targets, DOWN_TO_THREE);
         assert_eq!((ramp.target(), ramp.why(8)), (3, Some(Tuning::NoGain)));
     }
 
