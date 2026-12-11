@@ -7713,6 +7713,38 @@ fn a_download_s_life_reaches_the_app_log() {
     );
 }
 
+/// #604: what the engine notes about a download that its status doesn't show reaches the app's
+/// log, as one line each.
+#[test]
+fn the_engine_s_notes_reach_the_app_log() {
+    use tracing_subscriber::layer::SubscriberExt;
+    let log = crate::logs::AppLog::new();
+    let _default =
+        tracing::subscriber::set_default(tracing_subscriber::registry().with(log.layer()));
+    let (mut m, control, id) = setup();
+    control.progress(TransferId(1), 1024, Some(4096));
+    m.pump(T0 + 1);
+    control.emit(TransferEvent::Noted {
+        id: TransferId(1),
+        note: crate::transfer::TransferNote::QuietWait {
+            host: "example.com".to_owned(),
+            wait_secs: 20,
+        },
+    });
+    m.pump(T0 + 2);
+    let lines: Vec<_> = log
+        .lines()
+        .into_iter()
+        .filter(|l| l.target.ends_with("lifecycle"))
+        .map(|l| l.message)
+        .collect();
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some(format!("download {id} waits 20 s: example.com asked to slow down").as_str()),
+        "{lines:?}"
+    );
+}
+
 /// #251, as the PO's tokenised link: a secret in the link's path, query or login reaches no line
 /// of the app's log. Redaction catches a named token in a query but not one in a path, so the
 /// lines never hold the link, only its host.

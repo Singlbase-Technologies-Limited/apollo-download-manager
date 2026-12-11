@@ -22,6 +22,24 @@ pub enum SourceState {
     Disabled(String),
 }
 
+/// What changed for a mirror, for the download's notes ([`Sources::news`], #604).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SourceNews {
+    /// It proved to serve the same file, and may serve ranges.
+    Joined,
+    /// It was ruled out for the download, with why.
+    Dropped(String),
+}
+
+/// What [`Sources::news`] last said about a source.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Told {
+    #[default]
+    Nothing,
+    Joined,
+    Dropped,
+}
+
 /// How a source's first answer to a range was taken ([`Sources::admit`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Admission {
@@ -97,6 +115,8 @@ struct Source {
     /// The byte ranges `[a, b)` it sent that are still in the file, so a bad piece can be traced
     /// to it.
     served: Vec<(u64, u64)>,
+    /// What [`Sources::news`] last said about it.
+    told: Told,
 }
 
 impl Source {
@@ -151,6 +171,7 @@ impl Sources {
                 bad_pieces: 0,
                 cooling_until: None,
                 served: Vec::new(),
+                told: Told::Nothing,
             })
             .collect();
         let parallel = urls
@@ -180,6 +201,30 @@ impl Sources {
 
     pub fn is_empty(&self) -> bool {
         self.sources.is_empty()
+    }
+
+    /// The mirrors that joined or were dropped since the last call: each is told once, and the
+    /// download's own link isn't a mirror (#604).
+    pub fn news(&mut self) -> Vec<(SourceId, SourceNews)> {
+        let lead = self.lead;
+        let mut news = Vec::new();
+        for (i, s) in self.sources.iter_mut().enumerate() {
+            if i == lead.0 {
+                continue;
+            }
+            match &s.state {
+                SourceState::Disabled(why) if s.told != Told::Dropped => {
+                    s.told = Told::Dropped;
+                    news.push((SourceId(i), SourceNews::Dropped(why.clone())));
+                }
+                SourceState::Usable if s.file.is_some() && s.told == Told::Nothing => {
+                    s.told = Told::Joined;
+                    news.push((SourceId(i), SourceNews::Joined));
+                }
+                _ => {}
+            }
+        }
+        news
     }
 
     pub fn url(&self, id: SourceId) -> &str {

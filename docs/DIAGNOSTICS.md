@@ -16,9 +16,10 @@ See also, for users: [Troubleshooting](user/troubleshooting.md).
   - what each download did (#251), by its id (`d-0001`), from `velocity_core::manager::lifecycle`:
     - at info: added, with its protocol and its link's host only (never the path, the query or a login); started, with how far it got; queued; paused; verifying; seeding; completed; removed; removed from the list, and whether its files were deleted (#264);
     - at warn: each retry, with its number, the wait, how far it got, and the failure with its class, its HTTP status and the engine's technical detail (such as `libcurl error 28: …`); a stall; a failure, with the same detail; a removal that kept some of its files, naming each file (not its folder) and why;
-    - at info: a direct download's connection count when it changes, with what it was allowed and what holds it back.
+    - at info: a direct download's connection count when it changes, with what it was allowed and what holds it back;
+    - what the engine notes that the download's status doesn't show (#604), naming the server by its host only: at info, the HTTP version it uses (`uses HTTP/2 with example.com`), a short wait a throttling server asked for that keeps the row Downloading (`waits 20 s: example.com asked to slow down`), fewer connections after a server asked to slow down, and a mirror that serves parts of it; at warn, one request tried again while the others go on, with why and the wait, and a mirror dropped, with why.
 
-  A download read back at start-up adds no line until it changes. The bounds keep one download from pushing the rest out of the 1,000 lines: a retry is one line (getting going again after it, or after a stall, adds none), and connection changes are logged at most every 30 seconds, and 20 times a run, followed by one line saying further changes aren't. A torrent's peer count isn't logged.
+  A download read back at start-up adds no line until it changes. The bounds keep one download from pushing the rest out of the 1,000 lines: a retry is one line (getting going again after it, or after a stall, adds none), and connection changes are logged at most every 30 seconds, and 20 times a run, followed by one line saying further changes aren't. The engine's notes are capped at 20 lines a run the same way. A torrent's peer count isn't logged.
 - **How:** the app installs `AppLog`'s layer as the global `tracing` subscriber when it starts ([`src-tauri/src/diagnostics.rs`](../src-tauri/src/diagnostics.rs)). Each line is redacted before it is kept.
 
 ## The engines' logs

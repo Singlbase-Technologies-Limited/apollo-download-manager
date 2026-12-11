@@ -22,7 +22,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -32,7 +32,8 @@ use velocity_core::naming::{
     FALLBACK_FILE_NAME, PART_FILE_SUFFIX,
 };
 use velocity_core::transfer::{
-    Checkpoint, Checksum, HashAlgorithm, PieceHashes, Preallocation, Resume, CHECKPOINT_FORMAT,
+    Checkpoint, Checksum, HashAlgorithm, PieceHashes, Preallocation, Resume, TransferNote,
+    CHECKPOINT_FORMAT,
 };
 use velocity_curl::{
     Fetch, FetchError, FetchEvent, FetchLimit, FetchRequest, Gate, RateLimit, RequestOptions,
@@ -49,6 +50,7 @@ fn fetch_on(
 }
 
 use crate::adaptive::{AdaptivePolicy, Ramp, Tuning};
+use crate::engine::host_of;
 use crate::failure::{self, fetch_failure};
 use crate::files;
 use crate::integrity::{HashFrontier, PieceCheck};
@@ -58,7 +60,7 @@ use crate::probe::{
 };
 use crate::retry::{self, RetryPolicy};
 use crate::scheduler::{Assignment, Coverage, Lease, LeaseId, Scheduler, Sizes};
-use crate::sources::{self, Admission, SourceId, SourceReport, Sources};
+use crate::sources::{self, Admission, SourceId, SourceNews, SourceReport, Sources};
 use crate::validator::Representation;
 
 /// How often a waiting download checks whether it was cancelled.
@@ -89,6 +91,8 @@ type TypedFn = Box<dyn Fn(&str) + Send + Sync>;
 type StartOverFn = Box<dyn Fn(&str) + Send + Sync>;
 /// Called with the mirrors the server announced (#324).
 type AnnouncedFn = Box<dyn Fn(&[String]) + Send + Sync>;
+/// Called with each note for the app's log (#604).
+type NoteFn = Box<dyn Fn(TransferNote) + Send + Sync>;
 
 /// Why a download dropped the bytes it had and started again, as the user is told (#257).
 /// Why a new link the user gave was refused (#466): it points to another file than the one
@@ -169,6 +173,13 @@ pub struct Control {
     typed: Option<TypedFn>,
     started_over: Option<StartOverFn>,
     announced: Option<AnnouncedFn>,
+    notes: Option<NoteFn>,
+    /// The host of the download's link, which its notes name (#604).
+    host: OnceLock<String>,
+    /// The end of the quiet wait last noted, so a wait reported again isn't noted twice.
+    quiet_until: Mutex<Option<Instant>>,
+    /// The HTTP version was noted: once a run is enough.
+    protocol_noted: AtomicBool,
     /// Counts the network changes the app reported (#583), shared by the engine's downloads.
     network: Arc<AtomicU64>,
 }
@@ -328,6 +339,35 @@ impl Control {
         self
     }
 
+    /// `note` is called with what the download goes through that its status doesn't show, for the
+    /// app's log (#604).
+    pub fn with_notes(mut self, note: impl Fn(TransferNote) + Send + Sync + 'static) -> Self {
+        self.notes = Some(Box::new(note));
+        self
+    }
+
+    /// Passes `note` on for the log.
+    fn note(&self, note: TransferNote) {
+        if let Some(notes) = &self.notes {
+            notes(note);
+        }
+    }
+
+    /// The host the download's notes name.
+    fn host(&self) -> String {
+        self.host.get().cloned().unwrap_or_default()
+    }
+
+    /// Notes the HTTP version of the first answer that has a body, once a run.
+    fn note_protocol(&self, host: &str, http2: bool) {
+        if !self.protocol_noted.swap(true, Ordering::AcqRel) {
+            self.note(TransferNote::Protocol {
+                host: host.to_owned(),
+                http2,
+            });
+        }
+    }
+
     /// Tells the caller the download dropped the bytes it had, and why.
     fn started_over(&self, why: &str) {
         if let Some(started_over) = &self.started_over {
@@ -456,6 +496,15 @@ impl Control {
         let left = at.saturating_duration_since(Instant::now());
         if why.is_some_and(|w| w.class == FailureClass::Throttled) && left <= QUIET_THROTTLE {
             self.show(DownloadStatus::Downloading);
+            // Nothing on the row, but the log says it waited (PO decision on #604).
+            let mut noted = self.quiet_until.lock().expect("the quiet wait lock");
+            if *noted != Some(at) {
+                *noted = Some(at);
+                self.note(TransferNote::QuietWait {
+                    host: self.host(),
+                    wait_secs: left.as_secs_f64().round().max(1.0) as u64,
+                });
+            }
             return;
         }
         self.report_status(
@@ -773,6 +822,7 @@ pub fn download_from(
     if let Some(i) = resumed_from.filter(|&i| i > 0) {
         sources.make_lead(SourceId(i));
     }
+    let _ = control.host.set(host_of(sources.url(sources.lead())));
     // With mirrors and trusted pieces, the probe and every lease end on a piece boundary, so each
     // piece comes from one source, and a bad one is blamed on the source that sent it.
     let options = match (&expected.pieces, urls.len() > 1) {
@@ -1614,10 +1664,16 @@ fn probe(
         Arc::clone(&name_source),
     );
     let earlier = earlier.cloned();
+    // The HTTP version of the answer, noted from this thread once its body comes (#604): the
+    // header callback runs on libcurl's.
+    let probe_host = host_of(&request.url);
+    let version: Arc<Mutex<Option<bool>>> = Arc::default();
+    let answered_over = Arc::clone(&version);
     let fetch = fetch_on(
         lp,
         request.with_control(control),
         move |head: &ResponseHead| {
+            *answered_over.lock().expect("the version lock") = Some(head.http2);
             asked.note(head);
             let result = classify_probe(head, probe_end);
             // An answer to the range that can't be used: the file is asked for without one.
@@ -1662,6 +1718,9 @@ fn probe(
     // The probe's bytes start at 0; how far they may go depends on its outcome.
     let mut cursor = 0u64;
     let drained = drain(&fetch, control, policy, |chunk| {
+        if let Some(http2) = version.lock().expect("the version lock").take() {
+            control.note_protocol(&probe_host, http2);
+        }
         let (limit, total) = match probe_verdict
             .lock()
             .expect("the probe verdict lock")
@@ -2146,6 +2205,34 @@ fn fetch_ranges(
     ck: &mut Checkpointer,
     control: &Control,
 ) -> Result<(u32, u32, Mode), DownloadError> {
+    let fetched = fetch_ranges_from(lp, sources, lead, total, options, part, ck, control);
+    note_sources(sources, control);
+    fetched
+}
+
+/// Notes the mirrors that joined the download or were dropped since the last call (#604).
+fn note_sources(sources: &mut Sources, control: &Control) {
+    for (id, news) in sources.news() {
+        let host = host_of(sources.url(id));
+        control.note(match news {
+            SourceNews::Joined => TransferNote::MirrorJoined { host },
+            SourceNews::Dropped(message) => TransferNote::MirrorDropped { host, message },
+        });
+    }
+}
+
+/// [`fetch_ranges`], without the last mirror notes.
+#[allow(clippy::too_many_arguments)] // As fetch_ranges, whose arguments it takes.
+fn fetch_ranges_from(
+    lp: &dyn Transport,
+    sources: &mut Sources,
+    lead: SourceId,
+    total: u64,
+    options: DownloadOptions,
+    part: &mut PartFile,
+    ck: &mut Checkpointer,
+    control: &Control,
+) -> Result<(u32, u32, Mode), DownloadError> {
     let policy = &options.retry;
     // With mirrors (#55): each request asks a source the pool picks, and a failing source is
     // dropped rather than the download. With one source, everything below is as before.
@@ -2212,6 +2299,9 @@ fn fetch_ranges(
     let mut received = 0u64;
     let mut rtt: Option<Duration> = None;
     loop {
+        if multi {
+            note_sources(sources, control);
+        }
         let now = Instant::now();
         waiting.retain(|(until, _)| *until > now);
         if control.network_changes() != network {
@@ -2425,11 +2515,20 @@ fn fetch_ranges(
         // A server that throttled and now refuses the connection is given minutes (#247).
         // A throttle while other requests are being served lowers the connections to those, and
         // the refused bytes go to them, without a wait that would hold their place (#590).
+        // The server the event's request went to, which a note names (#604).
+        let event_host = active
+            .get(&id)
+            .map_or_else(|| control.host(), |a| host_of(sources.url(a.source)));
         let mut retry_later =
             |t: TransferError, retry_after: Option<Duration>, written: u64, refused: bool| {
                 if t.class == FailureClass::Throttled && !refused && serving > 0 {
                     throttled_to = retry::after_throttling(connections, serving);
                     control.throttled_to.store(throttled_to, Ordering::Release);
+                    // No status says so: the log does (#604).
+                    control.note(TransferNote::FewerConnections {
+                        host: event_host.clone(),
+                        connections: throttled_to,
+                    });
                     return;
                 }
                 let (t, retry_after) = if refused {
@@ -2439,6 +2538,14 @@ fn fetch_ranges(
                 };
                 match retrier.wait(&t, retry_after, written) {
                     Some(wait) => {
+                        if serving > 0 {
+                            // The others go on, so the download shows no retry: the log does.
+                            control.note(TransferNote::RequestRetry {
+                                host: event_host.clone(),
+                                message: retrier.why(&t).message,
+                                wait_secs: wait.as_secs_f64().round().max(1.0) as u64,
+                            });
+                        }
                         waiting.push((Instant::now() + wait, Some(retrier.why(&t))));
                         if t.class == FailureClass::Throttled {
                             throttled_to = retry::after_throttling(connections, serving);
@@ -2484,6 +2591,7 @@ fn fetch_ranges(
             Segment::Fetch(FetchEvent::Head(head)) => {
                 h2 |= head.http2;
                 if let Some(a) = active.get(&id) {
+                    control.note_protocol(&host_of(sources.url(a.source)), head.http2);
                     let waited = a.asked.elapsed();
                     rtt = Some(rtt.map_or(waited, |r| r.min(waited)));
                     if answered_end(&a.verdict).is_some() {

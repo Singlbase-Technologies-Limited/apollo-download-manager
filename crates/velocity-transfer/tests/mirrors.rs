@@ -4,12 +4,13 @@
 //! mixed in.
 
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 use velocity_core::domain::{FailureClass, Verification};
 use velocity_core::naming::PART_FILE_SUFFIX;
-use velocity_core::transfer::{Checksum, HashAlgorithm, PieceHashes};
+use velocity_core::transfer::{Checksum, HashAlgorithm, PieceHashes, TransferNote};
 use velocity_curl::{CurlLoop, Libcurl, LoopOptions, RequestOptions};
 use velocity_test_http::{seeded_bytes, FileHeaders, RangeMode, ServerOptions, TestServer};
 use velocity_transfer::download::{
@@ -166,6 +167,61 @@ fn a_mirror_that_answers_403_is_dropped_as_a_mirror_not_as_an_expired_link() {
     assert!(why.contains("mirror refused"), "{why}");
     assert!(why.contains("403"), "{why}");
     assert!(!why.contains("expired"), "{why}");
+}
+
+#[test]
+fn a_mirror_that_joins_and_one_that_is_dropped_are_noted_for_the_log() {
+    // #604: which mirrors served the download, and why one didn't, by host only.
+    let data = seeded_bytes(1 << 20, 59);
+    let good = serve(&data, ServerOptions::default());
+    let joining = serve(&data, ServerOptions::default());
+    let refusing = serve(
+        &data,
+        ServerOptions {
+            range_mode: RangeMode::Status(403),
+            ..ServerOptions::default()
+        },
+    );
+    let dir = Dir::new("mirror-notes");
+    let urls = [
+        good.url("f.bin"),
+        joining.url("f.bin"),
+        refusing.url("f.bin"),
+    ];
+    let notes = Arc::new(Mutex::new(Vec::new()));
+    let n = Arc::clone(&notes);
+    let control = Control::default().with_notes(move |note| n.lock().unwrap().push(note));
+    run(&urls, &dir, &pieces(&data), &control).expect("it completes");
+    let notes = notes.lock().unwrap().clone();
+    let host = |url: &str| {
+        url.split("://")
+            .nth(1)
+            .unwrap()
+            .split('/')
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    assert!(
+        notes.contains(&TransferNote::MirrorJoined {
+            host: host(&urls[1])
+        }),
+        "{notes:?}"
+    );
+    assert!(
+        notes.iter().any(|n| matches!(
+            n,
+            TransferNote::MirrorDropped { host: h, message } if *h == host(&urls[2]) && message.contains("403")
+        )),
+        "{notes:?}"
+    );
+    assert!(
+        !notes.iter().any(|n| matches!(
+            n,
+            TransferNote::MirrorJoined { host: h } | TransferNote::MirrorDropped { host: h, .. } if *h == host(&urls[0])
+        )),
+        "the download's own link isn't a mirror: {notes:?}"
+    );
 }
 
 #[test]

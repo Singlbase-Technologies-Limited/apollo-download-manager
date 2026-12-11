@@ -69,7 +69,9 @@ use std::sync::mpsc::Receiver;
 /// names in `Link: rel=duplicate` headers.
 /// Version 26 (#583) added [`DirectTransfer::network_changed`]: a transfer waiting to retry after
 /// a failure for want of a network tries again at once.
-pub const TRANSFER_CONTRACT_VERSION: u32 = 26;
+/// Version 27 (#604) added [`TransferEvent::Noted`] and [`TransferNote`]: what a transfer went
+/// through that its status doesn't show, for the app's log.
+pub const TRANSFER_CONTRACT_VERSION: u32 = 27;
 
 /// What the engine learned about one server (#325): the host name and port its connections go
 /// to, lowercase and without a login, the count an earlier download settled at, and the most
@@ -694,6 +696,33 @@ impl TransferSnapshot {
     }
 }
 
+/// Something a transfer went through that its status doesn't show, for the app's log (#604).
+/// Each names a server by its host only, never a link's path, query or login (PO decision on
+/// #251).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum TransferNote {
+    /// The first answer from `host` came over HTTP/2, or over HTTP/1.x when `http2` is false.
+    Protocol { host: String, http2: bool },
+    /// `host` asked to slow down, and the download waits `wait_secs` while showing Downloading
+    /// (#247, PO decision on #604).
+    QuietWait { host: String, wait_secs: u64 },
+    /// `host` asked to slow down while serving other requests: the download goes on with
+    /// `connections` (#590).
+    FewerConnections { host: String, connections: u32 },
+    /// One request to `host` failed with `message` and is tried again in `wait_secs`, while the
+    /// download's other requests go on.
+    RequestRetry {
+        host: String,
+        message: String,
+        wait_secs: u64,
+    },
+    /// A mirror proved it serves the same file, and serves parts of it (#55).
+    MirrorJoined { host: String },
+    /// A mirror was dropped for the rest of the download: `message` says why.
+    MirrorDropped { host: String, message: String },
+}
+
 /// Something that happened to a transfer, pushed by the engine.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
@@ -704,6 +733,8 @@ pub enum TransferEvent {
     Removed { id: TransferId },
     /// The engine learned something about a server, for the app to keep (#325).
     HostLearned { memory: HostMemory },
+    /// Something the transfer went through that its status doesn't show, for the log (#604).
+    Noted { id: TransferId, note: TransferNote },
     /// The transfer's part file was synced and these bytes are durable. The app saves it, and
     /// hands it back in [`TransferSpec::resume`] to continue after a crash (#43).
     Checkpoint {

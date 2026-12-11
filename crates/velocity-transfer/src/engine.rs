@@ -291,7 +291,7 @@ fn detail(requested: u32, share: Share, now: ConnectionsNow) -> ConnectionDetail
 /// The host name and port a URL's connections go to, as libcurl's per-host cap counts them
 /// (`CURLMOPT_MAX_HOST_CONNECTIONS`: "a host name + port number pair"). The URL was checked by
 /// [`check_url`].
-fn host_of(url: &str) -> String {
+pub(crate) fn host_of(url: &str) -> String {
     let (scheme, rest) = url.split_once("://").unwrap_or(("", url));
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
     let host = authority
@@ -916,7 +916,8 @@ fn start_worker(shared: &Arc<Shared>, id: TransferId, resume: Option<Resume>) {
         let Some(entry) = state.transfers.get_mut(&id) else {
             return;
         };
-        let (reporter, namer, typer, restarter, announcer) = (
+        let (reporter, namer, typer, restarter, announcer, noter) = (
+            Arc::clone(shared),
             Arc::clone(shared),
             Arc::clone(shared),
             Arc::clone(shared),
@@ -933,6 +934,8 @@ fn start_worker(shared: &Arc<Shared>, id: TransferId, resume: Option<Resume>) {
                 proxy: lock_value(&shared.proxy).as_ref().map(proxy_config),
                 ..entry.job.request.clone()
             })
+            // Passed on for the app's log (#604).
+            .with_notes(move |note| lock(&noter.state).emit(TransferEvent::Noted { id, note }))
             .with_checkpoints(move |checkpoint| {
                 let mut state = lock(&reporter.state);
                 if let Some(entry) = state.transfers.get_mut(&id) {

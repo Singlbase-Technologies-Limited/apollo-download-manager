@@ -14,7 +14,7 @@ use velocity_core::domain::{
 };
 use velocity_core::transfer::{
     Checkpoint, Checksum, Credentials, DirectTransfer, EngineLimits, HashAlgorithm, Limits,
-    PieceHashes, TransferEvent, TransferId, TransferSnapshot, TransferSpec, Trust,
+    PieceHashes, TransferEvent, TransferId, TransferNote, TransferSnapshot, TransferSpec, Trust,
 };
 use velocity_test_http::ftp::{FtpOptions, FtpServer};
 use velocity_test_http::{seeded_bytes, ServerOptions, TestServer};
@@ -247,6 +247,57 @@ fn downloads_a_file_and_reports_completion() {
                 .iter()
                 .any(|s| s.id == id && s.status == DownloadStatus::Completed),
             "{mode}"
+        );
+    }
+}
+
+#[test]
+fn passes_on_what_a_download_went_through_for_the_log() {
+    // #604: both engines pass the download's notes on as events, the HTTP version among them.
+    let data = seeded_bytes(200_000, 32);
+    let server = TestServer::start(
+        vec![("f.bin".into(), data.clone())],
+        ServerOptions::default(),
+    );
+    let url = server.url("f.bin");
+    let host = url
+        .split("://")
+        .nth(1)
+        .unwrap()
+        .split('/')
+        .next()
+        .unwrap()
+        .to_owned();
+    for (mode, mut engine) in engines() {
+        let dir = Dir::new(&format!("noted-{}", mode.replace(' ', "-")));
+        let events = engine.subscribe();
+        let id = engine
+            .add(spec(url.clone(), dir.0.join("out.bin")))
+            .expect("add");
+        let mut notes = Vec::new();
+        let deadline = Instant::now() + WAIT;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match events.recv_timeout(left).expect("an event in time") {
+                TransferEvent::Noted { id: of, note } if of == id => notes.push(note),
+                TransferEvent::Changed { snapshot }
+                    if snapshot.id == id
+                        && matches!(
+                            snapshot.status,
+                            DownloadStatus::Completed | DownloadStatus::Failed
+                        ) =>
+                {
+                    break
+                }
+                _ => {}
+            }
+        }
+        assert!(
+            notes.contains(&TransferNote::Protocol {
+                host: host.clone(),
+                http2: false
+            }),
+            "{mode}: {notes:?}"
         );
     }
 }
