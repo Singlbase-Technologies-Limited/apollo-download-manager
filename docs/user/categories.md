@@ -19,6 +19,8 @@ Built-in categories can be changed with **Edit**, but not deleted.
 
 **New category** asks for a name (up to 40 characters), a colour, an icon, the file extensions it takes (separated by spaces or commas, such as `zip 7z rar`), and optionally a folder to save to. A category without extensions takes only downloads you give it yourself.
 
+Two categories can list the same extension. A file with it goes to the one listed first, so the built-in categories come before yours. The window says so as you type, for example "csv is also in Documents; Documents wins."
+
 **Deleting** a category asks first. Its downloads are left without a category; no file is moved or deleted.
 
 ## Where a download goes
