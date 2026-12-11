@@ -281,6 +281,7 @@ impl Manager {
             scheduled: options.start_at.is_none()
                 && (options.scheduled || self.settings.schedule.enabled),
             start_at: options.start_at,
+            start_at_utc_offset: options.start_at.and(self.utc_offset),
             cancelling: false,
             pausing: false,
             move_when_paused: false,

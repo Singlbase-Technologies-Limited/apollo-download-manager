@@ -46,6 +46,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0008_two_at_once.sql"),
     include_str!("../../migrations/0009_start_at.sql"),
     include_str!("../../migrations/0010_host_memory.sql"),
+    include_str!("../../migrations/0011_start_at_clock.sql"),
 ];
 
 /// The schema version this build writes.
@@ -387,8 +388,8 @@ mod tests {
     #[test]
     fn the_migrations_are_valid() {
         let db = Database::open_in_memory().expect("every migration applies");
-        assert_eq!(db.schema_version(), Ok(10));
-        assert_eq!(latest_schema_version(), 10);
+        assert_eq!(db.schema_version(), Ok(11));
+        assert_eq!(latest_schema_version(), 11);
     }
 
     #[test]
@@ -570,6 +571,7 @@ mod tests {
         assert_eq!(db.downloads().unwrap()[0].id, "d-0001");
         let entry = QueueEntry {
             start_at: None,
+            start_at_utc_offset: None,
             id: "d-0001".to_owned(),
             scheduled: true,
         };
@@ -678,11 +680,13 @@ mod tests {
                 id: "d-0001".to_owned(),
                 scheduled: true,
                 start_at: None,
+                start_at_utc_offset: None,
             }],
             "its place and its schedule are kept"
         );
         db.save_queue(&[QueueEntry {
             start_at: Some("2026-10-24T03:00".to_owned()),
+            start_at_utc_offset: None,
             ..queue[0].clone()
         }])
         .unwrap();
@@ -704,6 +708,48 @@ mod tests {
         assert!(dir.names().iter().any(|n| n.contains(".bak-v8-")));
     }
 
+    /// #606: migration 0011, from schema 10 with a queued start time, keeps the time, which gains
+    /// the clock's UTC offset it was set under: unknown for one saved before.
+    #[test]
+    fn schema_10_is_upgraded_with_its_start_times_and_gains_their_clock() {
+        let dir = Dir::new("v10-to-v11");
+        {
+            let db = open_with(&dir.db(), &MIGRATIONS[..10]).unwrap();
+            assert_eq!(db.schema_version(), Ok(10));
+            db.insert_download(&sample("d-0001")).unwrap();
+            db.conn()
+                .execute(
+                    "UPDATE downloads SET queue_position = 0, start_at = '2026-10-24T03:00'
+                     WHERE id = 'd-0001'",
+                    [],
+                )
+                .unwrap();
+        }
+        let db = Database::open(&dir.db()).expect("upgrades");
+        assert_eq!(db.schema_version(), Ok(11));
+        let queue = db.queue().unwrap();
+        assert_eq!(queue[0].start_at.as_deref(), Some("2026-10-24T03:00"));
+        assert_eq!(queue[0].start_at_utc_offset, None, "saved before #606");
+        db.save_queue(&[QueueEntry {
+            start_at_utc_offset: Some(-19_800),
+            ..queue[0].clone()
+        }])
+        .unwrap();
+        assert_eq!(db.queue().unwrap()[0].start_at_utc_offset, Some(-19_800));
+        // Leaving the queue drops it with the time.
+        db.save_queue(&[]).unwrap();
+        let offset: Option<i64> = db
+            .conn()
+            .query_row(
+                "SELECT start_at_utc_offset FROM downloads WHERE id = 'd-0001'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(offset, None);
+        assert!(dir.names().iter().any(|n| n.contains(".bak-v10-")));
+    }
+
     /// #325: migration 0010, from schema 9 with a download in it, keeps the download and gains an
     /// empty memory of servers.
     #[test]
@@ -715,7 +761,7 @@ mod tests {
             db.insert_download(&sample("d-0001")).unwrap();
         }
         let db = Database::open(&dir.db()).expect("upgrades");
-        assert_eq!(db.schema_version(), Ok(10));
+        assert_eq!(db.schema_version(), Ok(latest_schema_version()));
         assert_eq!(db.downloads().unwrap().len(), 1, "the download is kept");
         assert_eq!(db.hosts(0).unwrap(), []);
         assert!(dir.names().iter().any(|n| n.contains(".bak-v9-")));
@@ -805,6 +851,7 @@ mod tests {
         let dir = Dir::new("queue-restart");
         let entry = |id: &str, scheduled| QueueEntry {
             start_at: None,
+            start_at_utc_offset: None,
             id: id.to_owned(),
             scheduled,
         };
@@ -848,6 +895,7 @@ mod tests {
         }
         let entry = |id: &str| QueueEntry {
             start_at: None,
+            start_at_utc_offset: None,
             id: id.to_owned(),
             scheduled: false,
         };

@@ -376,6 +376,17 @@ pub struct WaitsUntil {
     pub reason: WaitReason,
     /// Local date and time, `YYYY-MM-DDTHH:MM`; `None` for a schedule that never opens (#593).
     pub at: Option<String>,
+    /// For a chosen time set while the computer's clock was in another time zone (#606): its UTC
+    /// offset then and now. `None` otherwise, and when the offset then isn't known.
+    pub clock_moved: Option<ClockMove>,
+}
+
+/// The computer's clock moved to another time zone (#606): its UTC offsets, as `UTC+01:00`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ClockMove {
+    pub from: String,
+    pub to: String,
 }
 
 /// Why a queued download waits (#350).
@@ -1480,17 +1491,26 @@ mod tests {
         }
 
         /// One `WaitsUntil` for each reason (#593): a time for the first two, none for a schedule
-        /// that never opens.
+        /// that never opens; and a chosen time set before the clock moved (#606).
         #[test]
         fn contract_waits_until() {
-            let all: Vec<WaitsUntil> = WaitReason::ALL
+            let mut all: Vec<WaitsUntil> = WaitReason::ALL
                 .into_iter()
                 .map(|reason| WaitsUntil {
                     reason,
                     at: (reason != WaitReason::ScheduleNeverOpens)
                         .then(|| "2026-10-20T02:00".to_owned()),
+                    clock_moved: None,
                 })
                 .collect();
+            all.push(WaitsUntil {
+                reason: WaitReason::ChosenTime,
+                at: Some("2026-10-20T14:00".to_owned()),
+                clock_moved: Some(ClockMove {
+                    from: "UTC+01:00".to_owned(),
+                    to: "UTC+09:00".to_owned(),
+                }),
+            });
             check("waits-until.json", serde_json::to_value(all).unwrap());
         }
 

@@ -50,6 +50,8 @@ struct Download {
     /// Its own start time, local (#350): it waits until then, whatever the window, and the time
     /// is cleared once it starts, so it never starts twice.
     start_at: Option<DateTime>,
+    /// The clock's UTC offset in seconds when `start_at` was set (#606), if known.
+    start_at_utc_offset: Option<i32>,
     /// The user cancelled it, and the engine hasn't confirmed yet: it never runs again (#339).
     cancelling: bool,
     /// The engine was asked to pause its transfer and hasn't confirmed yet (#588): the worker may
@@ -184,6 +186,8 @@ pub struct Manager {
     performance: PerformanceSettings,
     /// The local time at the last [`Manager::tick`], and whether the window was open then.
     local: Option<DateTime>,
+    /// The computer's clock, in seconds east of UTC, as the app last said (#606).
+    utc_offset: Option<i32>,
     window_open: bool,
     /// Raised by the system's network watcher when the network changed (#318); taken at the
     /// next [`Manager::tick`]. None without a watcher.
@@ -341,6 +345,7 @@ impl Manager {
             settings: QueueSettings::default(),
             performance: PerformanceSettings::default(),
             local: None,
+            utc_offset: None,
             // The default schedule is off, so nothing waits for a window (#340).
             window_open: true,
             network_signal: None,
@@ -450,6 +455,7 @@ impl Manager {
             scheduled: options.start_at.is_none()
                 && (options.scheduled || self.settings.schedule.enabled),
             start_at: options.start_at,
+            start_at_utc_offset: options.start_at.and(self.utc_offset),
             cancelling: false,
             pausing: false,
             move_when_paused: false,
@@ -993,6 +999,7 @@ impl Manager {
                 start_at: self.downloads[id]
                     .start_at
                     .map(|t| crate::queue::LocalTime(t).to_string()),
+                start_at_utc_offset: self.downloads[id].start_at_utc_offset,
             })
             .collect()
     }
@@ -1130,6 +1137,7 @@ impl Manager {
         // Its own start time is spent, and the window no longer holds it back (#350).
         let d = self.downloads.get_mut(id).expect("known");
         if d.start_at.take().is_some() {
+            d.start_at_utc_offset = None;
             d.scheduled = false;
             self.unsaved.insert(id.to_owned());
         }

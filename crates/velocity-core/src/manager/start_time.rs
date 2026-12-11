@@ -6,7 +6,8 @@
 use jiff::civil::DateTime;
 
 use super::{Download, Manager};
-use crate::domain::{DownloadStatus, ErrorCode, ScheduleWindow, WaitReason, WaitsUntil};
+use crate::domain::{ClockMove, DownloadStatus, ErrorCode, ScheduleWindow, WaitReason, WaitsUntil};
+use crate::local_clock::utc_offset_text;
 use crate::queue::LocalTime;
 
 impl Manager {
@@ -26,6 +27,8 @@ impl Manager {
             return Err(ErrorCode::ConfirmationRequired);
         }
         d.start_at = at;
+        // The clock it is set by (#606).
+        d.start_at_utc_offset = at.and(self.utc_offset);
         if at.is_some() {
             d.scheduled = false;
             d.paused = false;
@@ -34,6 +37,12 @@ impl Manager {
         self.mark(id);
         self.fill();
         Ok(())
+    }
+
+    /// The computer's clock is `secs` east of UTC now (#606). The app says so before each tick, so
+    /// a start time set later keeps the clock it was set by.
+    pub fn set_utc_offset(&mut self, secs: i32) {
+        self.utc_offset = Some(secs);
     }
 
     /// The schedule's window open now, or the next one, at the last tick's local time.
@@ -54,9 +63,17 @@ impl Manager {
             return None;
         }
         if let Some(at) = d.start_at {
+            let clock_moved = match (d.start_at_utc_offset, self.utc_offset) {
+                (Some(then), Some(now)) if then != now => Some(ClockMove {
+                    from: utc_offset_text(then),
+                    to: utc_offset_text(now),
+                }),
+                _ => None,
+            };
             return Some(WaitsUntil {
                 reason: WaitReason::ChosenTime,
                 at: Some(LocalTime(at).to_string()),
+                clock_moved,
             });
         }
         if !d.scheduled || self.window_open {
@@ -67,11 +84,13 @@ impl Manager {
             return self.settings.schedule.enabled.then_some(WaitsUntil {
                 reason: WaitReason::ScheduleNeverOpens,
                 at: None,
+                clock_moved: None,
             });
         };
         Some(WaitsUntil {
             reason: WaitReason::Schedule,
             at: Some(LocalTime(window.opens).to_string()),
+            clock_moved: None,
         })
     }
 }

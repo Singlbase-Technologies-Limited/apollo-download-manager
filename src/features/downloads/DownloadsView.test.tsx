@@ -402,7 +402,7 @@ describe('a download’s own start time', () => {
   });
 
   it('can be taken away again', async () => {
-    const own = { ...waiting, waitsUntil: { reason: 'chosenTime' as const, at: '2030-01-05T03:15' } };
+    const own = { ...waiting, waitsUntil: { reason: 'chosenTime' as const, at: '2030-01-05T03:15', clockMoved: null } };
     const state = installFakeBackend({ snapshot: withDownloads([own]) });
     renderApp();
     expect(await within(await rowFor('night.iso')).findByText(/^Starts /)).toBeTruthy();

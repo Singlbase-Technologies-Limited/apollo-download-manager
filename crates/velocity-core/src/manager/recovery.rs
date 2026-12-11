@@ -210,6 +210,9 @@ impl Manager {
                 .and_then(|e| e.start_at.as_deref())
                 .and_then(LocalTime::parse)
                 .map(|t| t.0);
+            let start_at_utc_offset = entry
+                .and_then(|e| e.start_at_utc_offset)
+                .filter(|_| start_at.is_some());
             let error = match &stored.error {
                 Some(crate::database::Stored::Known(e)) => {
                     let mut e = e.clone();
@@ -261,6 +264,7 @@ impl Manager {
                 paused,
                 scheduled,
                 start_at,
+                start_at_utc_offset,
                 cancelling: false,
                 pausing: false,
                 move_when_paused: false,

@@ -114,7 +114,10 @@ fn run(
             Err(RecvTimeoutError::Disconnected) => return,
         }
         if Instant::now() >= next_tick {
-            manager.tick(now_ms(), jiff::Zoned::now().datetime());
+            // The clock in force now, not one cached for minutes (#606).
+            let clock = crate::local_clock::local_now();
+            manager.set_utc_offset(clock.utc_offset_secs);
+            manager.tick(now_ms(), clock.at);
             next_tick = Instant::now() + TICK;
         }
         let due = sent
