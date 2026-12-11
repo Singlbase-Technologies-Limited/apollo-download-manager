@@ -36,6 +36,11 @@ pub enum RangeMode {
     Ignore,
     /// Answers `206` with the requested bytes but a `Content-Range` that doesn't parse.
     MalformedContentRange,
+    /// Answers a range with the bytes the file has, but a `Content-Range` that repeats the
+    /// requested end even past the total, as S3 behind CloudFront does (#591): a probe for the
+    /// first 4 MiB of a 78,527-byte file gets `206`, `Content-Range: bytes 0-4194303/78527` and
+    /// the whole file. With `always`, a request without `Range` gets such a `206` too.
+    OverlongContentRange { always: bool },
     /// Honours a range that starts at byte 0, but answers any other range with the whole file as
     /// `200`: the case the engine must abort before writing a byte (report section 5.1, step 4).
     FullBodyForNonZeroStart,
@@ -1100,6 +1105,10 @@ pub(crate) fn answer<'a>(
     headers.extend(file.content_type.clone().map(|v| ("Content-Type", v)));
     headers.extend(file.links.iter().cloned().map(|v| ("Link", v)));
     let (status, reason, body): (u16, &'static str, &[u8]) = match (mode, range) {
+        (RangeMode::OverlongContentRange { always: true }, None) => {
+            headers.push(("Content-Range", format!("bytes 0-{}/{total}", total * 2)));
+            (206, "Partial Content", data)
+        }
         (RangeMode::Ignore, _) | (_, None) => (200, "OK", data),
         (RangeMode::FullBodyForNonZeroStart, Some((start, _))) if start > 0 => (200, "OK", data),
         (_, Some((start, _))) if start >= total => {
@@ -1118,6 +1127,10 @@ pub(crate) fn answer<'a>(
                 RangeMode::MalformedLaterRanges(_) if fault => {
                     ("Content-Range", format!("bytes {start}-oops/{total}"))
                 }
+                RangeMode::OverlongContentRange { .. } => (
+                    "Content-Range",
+                    format!("bytes {start}-{}/{total}", end.unwrap_or(total - 1)),
+                ),
                 RangeMode::UnknownTotal => ("Content-Range", format!("bytes {start}-{last}/*")),
                 RangeMode::Multipart => (
                     "Content-Type",

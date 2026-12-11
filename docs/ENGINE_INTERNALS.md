@@ -23,7 +23,7 @@ The probe is the download's first request and also its first segment, so its byt
 | `206`, `Content-Range: bytes 0-b/T` | Keeps bytes 0 to b, then fetches the rest as parallel segments | `Ranges` |
 | `206` with fewer bytes than asked (b < S−1) | Keeps them; the rest is part of the segments | `Ranges` |
 | `206`, `bytes 0-b/*` (no total) | Keeps bytes 0 to b. It asks for the rest with one open range, `bytes=(b+1)-`, and repeats from the first missing byte until a `416` says the file ends there. No parallel segments | `SequentialRanges` |
-| `206` `multipart/byteranges` | Aborts, and retries once without `Range` | `SingleStream` after the retry |
+| `206` `multipart/byteranges` | Aborts, and retries once without `Range`; a multipart answer to that too fails as below | `SingleStream` after the retry |
 | `200` | Keeps this response as the whole file: no second request, nothing wasted | `SingleStream` |
 | `416` with `bytes */0` | An empty file | `Empty` |
 | `401`, `407` | Fails: the server or proxy requires authentication. Never retried | — |
@@ -31,7 +31,7 @@ The probe is the download's first request and also its first segment, so its byt
 | Other `4xx` | Fails, never retried (`408` is retried) | — |
 | Other `5xx` | Retried after a wait | — |
 | No answer: the connection failed | Retried after a wait | — |
-| A malformed `Content-Range`, a `Content-Length` that disagrees with it, a start other than 0, an end past the request or the total | Fails before writing, not retryable | — |
+| A `206` or `416` that doesn't add up: a malformed `Content-Range`, a `Content-Length` that disagrees with it, a start other than 0, an end past the request or the total. S3 behind CloudFront answers `bytes=0-4194303` for a 78,527-byte file with `Content-Range: bytes 0-4194303/78527` and the whole file (#591) | Aborts before writing a byte, and retries once without `Range`, as browsers and curl ask (PO decision on #591; before, it failed at once, as report 5.4 had it). If that answer doesn't add up either: "The server sent an answer that doesn't add up, even when asked for the whole file…", Permanent, with the server's contradiction as the detail | `SingleStream` after the retry |
 
 ## Redirects (#40)
 

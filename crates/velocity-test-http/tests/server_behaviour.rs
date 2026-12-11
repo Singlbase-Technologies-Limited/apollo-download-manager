@@ -188,6 +188,30 @@ fn sends_a_malformed_content_range_in_that_mode() {
 }
 
 #[test]
+fn repeats_the_requested_end_past_the_total_in_the_overlong_mode() {
+    // #591: S3 behind CloudFront.
+    let (s, data) = server(RangeMode::OverlongContentRange { always: false });
+    let mut c = connect(&s);
+    let total = data.len();
+    let r = request(&mut c, "GET", "/file.bin", &[("Range", "bytes=0-4194303")]);
+    assert_eq!(r.status, 206);
+    assert_eq!(
+        r.header("Content-Range").unwrap(),
+        format!("bytes 0-4194303/{total}")
+    );
+    assert!(r.body == data);
+    let r = request(&mut c, "GET", "/file.bin", &[]);
+    assert_eq!(r.status, 200);
+    let (s, _) = server(RangeMode::OverlongContentRange { always: true });
+    let r = request(&mut connect(&s), "GET", "/file.bin", &[]);
+    assert_eq!(r.status, 206);
+    assert_eq!(
+        r.header("Content-Range").unwrap(),
+        format!("bytes 0-{}/{total}", total * 2)
+    );
+}
+
+#[test]
 fn answers_a_non_zero_range_with_the_whole_file_in_that_mode() {
     let (s, data) = server(RangeMode::FullBodyForNonZeroStart);
     let mut c = connect(&s);

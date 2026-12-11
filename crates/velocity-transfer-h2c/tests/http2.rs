@@ -123,15 +123,21 @@ fn the_probe_classifies_answers_over_http2_as_over_http1() {
         (Mode::SingleStream, 1, 1)
     );
 
-    let (s, _) = serve(500_000, in_mode(RangeMode::MalformedContentRange));
-    match download(&lp, &s.url("f.bin"), &dir.file("malformed"), FIXED) {
-        Err(DownloadError::Transfer(e)) => {
-            assert_eq!(e.class, FailureClass::Permanent);
-            assert!(e.message.contains("Content-Range"), "{}", e.message);
-        }
-        other => panic!("a malformed Content-Range must be refused: {other:?}"),
-    }
-    assert!(!dir.file("malformed").exists());
+    // PO decision on #591: a first answer whose range doesn't add up is aborted before a byte is
+    // written, and the file is asked for once without a range.
+    let (s, data) = serve(500_000, in_mode(RangeMode::MalformedContentRange));
+    let r = download(&lp, &s.url("f.bin"), &dir.file("malformed"), FIXED)
+        .expect("asked again without a range");
+    assert!(std::fs::read(dir.file("malformed")).unwrap() == data);
+    let ranges = s.counters().ranges;
+    assert_eq!(
+        (r.mode, r.fetches, r.wasted_bytes),
+        (Mode::SingleStream, 2, 0)
+    );
+    assert!(
+        ranges.len() == 2 && ranges[0].is_some() && ranges[1].is_none(),
+        "{ranges:?}"
+    );
 
     let (s, data) = serve(1_000_000, in_mode(RangeMode::FullBodyForNonZeroStart));
     let r =

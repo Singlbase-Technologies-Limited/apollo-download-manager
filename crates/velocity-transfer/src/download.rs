@@ -1184,8 +1184,9 @@ fn fetch_fresh(
     let (outcome, cursor, file) = match probed {
         Probed::Outcome(outcome, cursor, file) => (outcome, cursor, file),
         Probed::Paused(total, file) => return paused_in_probe(total, file, part, ck, control),
-        // Report 5.1: a multipart answer to one range is retried once without Range.
-        Probed::Multipart => {
+        // Report 5.1: a multipart answer to one range is retried once without Range; so is any
+        // range answer that doesn't add up (PO decision on #591), as browsers and curl ask.
+        Probed::RangeUnusable(_) => {
             fetches += 1;
             let request = FetchRequest::get(url.to_owned());
             let (probed, retries) =
@@ -1196,14 +1197,7 @@ fn fetch_fresh(
                 Probed::Paused(total, file) => {
                     return paused_in_probe(total, file, part, ck, control)
                 }
-                Probed::Multipart => {
-                    return Err(TransferError::new(
-                        FailureClass::Permanent,
-                        Some(206),
-                        "the server answered multipart/byteranges even without a Range",
-                    )
-                    .into())
-                }
+                Probed::RangeUnusable(why) => return Err(nonsense_even_whole(&why).into()),
             }
         }
     };
@@ -1423,11 +1417,25 @@ pub(crate) fn part_path(destination: &Path) -> PathBuf {
 enum Probed {
     /// Its outcome, how far its bytes reached, and what its answer said about the file.
     Outcome(ProbeOutcome, u64, Representation),
-    /// A `multipart/byteranges` answer, aborted before any byte was written.
-    Multipart,
+    /// A range answer that can't be used, aborted before any byte was written, and why: a
+    /// `multipart/byteranges` answer (report 5.1), or a `206` or `416` whose `Content-Range` or
+    /// `Content-Length` doesn't add up, as S3 behind CloudFront sends (#591).
+    RangeUnusable(TransferError),
     /// Paused while the probe ran; the file's total, if its answer gave one, and what its answer
     /// said about the file.
     Paused(Option<u64>, Representation),
+}
+
+/// The failure when the file, asked for without a range, still comes in an answer that doesn't
+/// add up: plain words, with the server's own contradiction as the detail (PO decision on #591).
+fn nonsense_even_whole(why: &TransferError) -> TransferError {
+    TransferError::new(
+        FailureClass::Permanent,
+        why.http_status,
+        "The server sent an answer that doesn't add up, even when asked for the whole file. Try \
+         again later, or download it in a browser.",
+    )
+    .with_detail(why.message.clone())
 }
 
 /// A failure worth retrying, and how long the server asked to wait, if it did.
@@ -1561,15 +1569,15 @@ fn probe(
         earlier,
     } = ask;
     let probe_verdict = Arc::new(Mutex::new(None));
-    let multipart = Arc::new(AtomicBool::new(false));
+    let unusable: Arc<Mutex<Option<TransferError>>> = Arc::default();
     let validators: Arc<Mutex<Option<Answered>>> = Arc::default();
     let changed: Arc<Mutex<Option<TransferError>>> = Arc::default();
     let retry_after = RetryAfter::default();
     // What names the file when the download goes into a folder (#40).
     let name_source: Arc<Mutex<Option<NameSource>>> = Arc::default();
-    let (verdict, saw_multipart, seen, other, asked, naming) = (
+    let (verdict, saw_unusable, seen, other, asked, naming) = (
         Arc::clone(&probe_verdict),
-        Arc::clone(&multipart),
+        Arc::clone(&unusable),
         Arc::clone(&validators),
         Arc::clone(&changed),
         retry_after.clone(),
@@ -1581,11 +1589,25 @@ fn probe(
         request.with_control(control),
         move |head: &ResponseHead| {
             asked.note(head);
-            if is_multipart(head) {
-                saw_multipart.store(true, Ordering::Release);
-                return Gate::Abort("a multipart/byteranges answer to one range".to_owned());
-            }
             let result = classify_probe(head, probe_end);
+            // An answer to the range that can't be used: the file is asked for without one.
+            let unusable_range = if is_multipart(head) {
+                Some(TransferError::new(
+                    FailureClass::Permanent,
+                    Some(head.status),
+                    "the server sent a multipart/byteranges answer to one range",
+                ))
+            } else {
+                match &result {
+                    Err(e) if matches!(head.status, 206 | 416) => Some(e.clone()),
+                    _ => None,
+                }
+            };
+            if let Some(e) = unusable_range {
+                let why = e.message.clone();
+                *saw_unusable.lock().expect("the unusable lock") = Some(e);
+                return Gate::Abort(why);
+            }
             if let Ok(outcome) = &result {
                 if let Some(Err(why)) = earlier.as_ref().map(|e| e.check(head, outcome)) {
                     // The bytes written so far are another answer's (#45).
@@ -1685,8 +1707,8 @@ fn probe(
         return Err(DownloadError::Changed(e));
     }
     let answered = validators.lock().expect("the validators lock").clone();
-    if multipart.load(Ordering::Acquire) {
-        return Ok(Ok(Probed::Multipart));
+    if let Some(why) = unusable.lock().expect("the unusable lock").take() {
+        return Ok(Ok(Probed::RangeUnusable(why)));
     }
     let outcome = match probe_verdict.lock().expect("the probe verdict lock").take() {
         Some(Ok(o)) => o,
