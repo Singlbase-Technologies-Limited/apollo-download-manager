@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use velocity_core::domain::{DownloadStatus, FailureClass};
+use velocity_core::transfer::TransferNote;
 use velocity_curl::{CurlLoop, Libcurl, LoopOptions, RateLimit};
 use velocity_test_http::{
     seeded_bytes, AnsweringLimit, FirstStatuses, Freeze, RequestPace, ServerOptions, TestServer,
@@ -91,6 +92,25 @@ fn recording() -> (Control, Arc<Mutex<Vec<DownloadStatus>>>) {
     let control =
         Control::default().with_status(move |status, _, _| s.lock().unwrap().push(status));
     (control, seen)
+}
+
+/// A control that records every note the download makes for the log (#604).
+fn noting() -> (Control, Arc<Mutex<Vec<TransferNote>>>) {
+    let notes = Arc::new(Mutex::new(Vec::new()));
+    let n = Arc::clone(&notes);
+    let control = Control::default().with_notes(move |note| n.lock().unwrap().push(note));
+    (control, notes)
+}
+
+/// The host and port of `url`, as notes name a server.
+fn host_of(url: &str) -> String {
+    url.split("://")
+        .nth(1)
+        .unwrap()
+        .split('/')
+        .next()
+        .unwrap()
+        .to_owned()
 }
 
 fn run(
@@ -693,5 +713,101 @@ fn a_short_wait_for_a_throttling_server_isnt_shown_as_retrying() {
     assert!(
         !seen.contains(&DownloadStatus::Retrying),
         "a 1 s wait for a throttling server isn't shown: {seen:?}"
+    );
+}
+
+#[test]
+fn a_short_wait_for_a_throttling_server_and_the_http_version_are_noted_for_the_log() {
+    // #604 (PO decision): the row keeps showing Downloading, and the log says it waited, and
+    // which HTTP version the server answered with.
+    let (s, data) = serve(ServerOptions {
+        first_statuses: Some(FirstStatuses {
+            status: 429,
+            count: 1,
+            retry_after: Some("2".into()),
+        }),
+        ..ServerOptions::default()
+    });
+    let dir = Dir::new("noted-wait");
+    let dest = dir.file("out.bin");
+    let (control, notes) = noting();
+    let url = s.url("f.bin");
+    run(&url, &dest, OPTIONS, &control).expect("it completes");
+    assert!(std::fs::read(&dest).unwrap() == data);
+    let notes = notes.lock().unwrap().clone();
+    let host = host_of(&url);
+    assert_eq!(
+        notes
+            .iter()
+            .filter(|n| matches!(n, TransferNote::QuietWait { .. }))
+            .collect::<Vec<_>>(),
+        [&TransferNote::QuietWait {
+            host: host.clone(),
+            wait_secs: 2
+        }],
+        "{notes:?}"
+    );
+    assert_eq!(
+        notes
+            .iter()
+            .filter(|n| matches!(n, TransferNote::Protocol { .. }))
+            .collect::<Vec<_>>(),
+        [&TransferNote::Protocol { host, http2: false }],
+        "once a run: {notes:?}"
+    );
+}
+
+#[test]
+fn a_429_on_one_connection_is_noted_as_fewer_connections() {
+    // #604: the #590 case leaves no status to read; the log says the server asked to slow down.
+    let (s, _) = serve(ServerOptions {
+        limit_answering: Some(AnsweringLimit {
+            max: 1,
+            status: 429,
+            retry_after: Some("30".into()),
+        }),
+        throttle_bytes_per_sec: Some(1_000_000),
+        ..ServerOptions::default()
+    });
+    let dir = Dir::new("noted-fewer");
+    let (control, notes) = noting();
+    let url = s.url("f.bin");
+    run(&url, &dir.file("out.bin"), OPTIONS, &control).expect("it completes");
+    let notes = notes.lock().unwrap().clone();
+    assert!(
+        notes.contains(&TransferNote::FewerConnections {
+            host: host_of(&url),
+            connections: 1
+        }),
+        "{notes:?}"
+    );
+}
+
+#[test]
+fn a_request_retried_while_the_others_go_on_is_noted_for_the_log() {
+    // #604: one connection goes silent and is reset while the others still bring bytes, so the
+    // download never shows Retrying; the log says the request was tried again, and why.
+    let (s, data) = serve(ServerOptions {
+        freeze_later_range: Some(Freeze {
+            after: 16 * 1024,
+            hold: Duration::from_secs(20),
+        }),
+        throttle_bytes_per_sec: Some(100_000),
+        ..ServerOptions::default()
+    });
+    let dir = Dir::new("noted-retry");
+    let dest = dir.file("out.bin");
+    let (control, notes) = noting();
+    let url = s.url("f.bin");
+    run(&url, &dest, OPTIONS, &control).expect("it completes");
+    assert!(std::fs::read(&dest).unwrap() == data);
+    let notes = notes.lock().unwrap().clone();
+    assert!(
+        notes.iter().any(|n| matches!(
+            n,
+            TransferNote::RequestRetry { host, message, .. }
+                if *host == host_of(&url) && !message.is_empty()
+        )),
+        "{notes:?}"
     );
 }

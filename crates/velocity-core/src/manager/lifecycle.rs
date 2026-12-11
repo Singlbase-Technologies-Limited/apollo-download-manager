@@ -7,12 +7,15 @@
 use crate::domain::{
     ConnectionLimit, DownloadKind, DownloadRecord, DownloadStatus, FailureClass, TransferError,
 };
+use crate::transfer::TransferNote;
 
 /// The fewest milliseconds between two connection lines of one download.
 const CONNECTIONS_EVERY_MS: u64 = 30_000;
 /// The most connection lines one run of a download makes, so a long download that keeps
 /// changing its connections can't push the rest out of the log's 1,000 lines.
 const CONNECTION_LINES: u32 = 20;
+/// The most lines one run of a download makes from the engine's notes (#604), for the same reason.
+const NOTE_LINES: u32 = 20;
 
 /// What was last logged for one download.
 pub(super) struct Logged {
@@ -27,6 +30,8 @@ pub(super) struct Logged {
     connection_lines: u32,
     /// Why it last started over, as logged (#257).
     started_over: Option<String>,
+    /// Lines from the engine's notes since it last started (#604).
+    note_lines: u32,
 }
 
 /// One line, at warn for what went wrong and at info for the rest.
@@ -66,6 +71,7 @@ impl Logged {
             connections_at_ms: None,
             connection_lines: 0,
             started_over: record.started_over.clone(),
+            note_lines: 0,
         }
     }
 
@@ -105,9 +111,55 @@ impl Logged {
             // A new run: its retries and connection lines count again.
             self.retries = 0;
             self.connection_lines = 0;
+            self.note_lines = 0;
         }
         self.connection_line(record, now_ms, &mut lines);
         lines
+    }
+
+    /// The line an engine's note about download `id` makes (#604): at most [`NOTE_LINES`] a run,
+    /// then one that says the rest aren't logged.
+    pub(super) fn note_line(&mut self, id: &str, note: &TransferNote) -> Option<Line> {
+        if self.note_lines > NOTE_LINES {
+            return None;
+        }
+        self.note_lines += 1;
+        if self.note_lines > NOTE_LINES {
+            return Some(Line::info(format!(
+                "download {id}: further notes aren't logged until it starts again"
+            )));
+        }
+        Some(match note {
+            TransferNote::Protocol { host, http2 } => Line::info(format!(
+                "download {id} uses {} with {host}",
+                if *http2 { "HTTP/2" } else { "HTTP/1.1" }
+            )),
+            TransferNote::QuietWait { host, wait_secs } => Line::info(format!(
+                "download {id} waits {wait_secs} s: {host} asked to slow down"
+            )),
+            TransferNote::FewerConnections { host, connections } => Line::info(format!(
+                "download {id} goes on with {connections} {}: {host} asked to slow down",
+                if *connections == 1 {
+                    "connection"
+                } else {
+                    "connections"
+                }
+            )),
+            TransferNote::RequestRetry {
+                host,
+                message,
+                wait_secs,
+            } => Line::warn(format!(
+                "download {id}: a request to {host} is tried again in {wait_secs} s, while the \
+                 others go on: {message}"
+            )),
+            TransferNote::MirrorJoined { host } => {
+                Line::info(format!("download {id}: mirror {host} serves parts of it"))
+            }
+            TransferNote::MirrorDropped { host, message } => {
+                Line::warn(format!("download {id}: mirror {host} dropped: {message}"))
+            }
+        })
     }
 
     /// A direct download's connection count, when it changed: at most every
@@ -268,6 +320,14 @@ impl super::Download {
         }
     }
 
+    /// Logs a note the engine made about it (#604).
+    pub(super) fn log_note(&mut self, note: &TransferNote) {
+        let logged = self.logged.get_or_insert_with(|| Logged::new(&self.record));
+        if let Some(line) = logged.note_line(&self.record.id, note) {
+            line.emit();
+        }
+    }
+
     /// Logs that it was just added, and remembers it from there.
     pub(super) fn note_added(&mut self) {
         added(&self.record).emit();
@@ -349,6 +409,7 @@ mod tests {
     use crate::domain::{
         ConnectionDetail, ConnectionLimit, DownloadKind, FailureClass, Progress, TransferError,
     };
+    use crate::transfer::TransferNote;
 
     const T0: u64 = 1_792_600_000_000;
 
@@ -634,6 +695,93 @@ mod tests {
         logged.lines(&record(DownloadStatus::Paused), T0);
         logged.lines(&downloading(0, 0), T0);
         assert_eq!(logged.lines(&downloading(0, 5), T0 + 9_000_000).len(), 1);
+    }
+
+    fn host(h: &str) -> String {
+        h.to_owned()
+    }
+
+    #[test]
+    fn each_note_from_the_engine_is_one_line_naming_the_host() {
+        // #604: what a download went through that its status doesn't show.
+        let mut logged = Logged::new(&downloading(0, 1));
+        let cases = [
+            (
+                TransferNote::Protocol {
+                    host: host("example.com"),
+                    http2: true,
+                },
+                info("download d-0001 uses HTTP/2 with example.com"),
+            ),
+            (
+                TransferNote::Protocol {
+                    host: host("example.com"),
+                    http2: false,
+                },
+                info("download d-0001 uses HTTP/1.1 with example.com"),
+            ),
+            (
+                TransferNote::QuietWait {
+                    host: host("example.com"),
+                    wait_secs: 20,
+                },
+                info("download d-0001 waits 20 s: example.com asked to slow down"),
+            ),
+            (
+                TransferNote::FewerConnections {
+                    host: host("example.com"),
+                    connections: 3,
+                },
+                info("download d-0001 goes on with 3 connections: example.com asked to slow down"),
+            ),
+            (
+                TransferNote::RequestRetry {
+                    host: host("ftp.example.org"),
+                    message: "The server closed the connection (FTP 426)".to_owned(),
+                    wait_secs: 5,
+                },
+                warn(
+                    "download d-0001: a request to ftp.example.org is tried again in 5 s, while \
+                     the others go on: The server closed the connection (FTP 426)",
+                ),
+            ),
+            (
+                TransferNote::MirrorJoined {
+                    host: host("mirror.example.org"),
+                },
+                info("download d-0001: mirror mirror.example.org serves parts of it"),
+            ),
+            (
+                TransferNote::MirrorDropped {
+                    host: host("mirror.example.org"),
+                    message: "it serves another file".to_owned(),
+                },
+                warn("download d-0001: mirror mirror.example.org dropped: it serves another file"),
+            ),
+        ];
+        for (note, line) in cases {
+            assert_eq!(logged.note_line("d-0001", &note), Some(line), "{note:?}");
+        }
+    }
+
+    #[test]
+    fn notes_stop_after_20_lines_until_it_starts_again() {
+        let mut logged = Logged::new(&downloading(0, 1));
+        let note = TransferNote::QuietWait {
+            host: host("example.com"),
+            wait_secs: 20,
+        };
+        let lines: Vec<_> = (0..30)
+            .filter_map(|_| logged.note_line("d-0001", &note))
+            .collect();
+        assert_eq!(lines.len(), 21, "{lines:?}");
+        assert_eq!(
+            lines[20].text,
+            "download d-0001: further notes aren't logged until it starts again"
+        );
+        logged.lines(&record(DownloadStatus::Paused), T0);
+        logged.lines(&downloading(0, 1), T0);
+        assert!(logged.note_line("d-0001", &note).is_some());
     }
 
     #[test]

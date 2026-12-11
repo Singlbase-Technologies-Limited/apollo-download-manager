@@ -157,6 +157,8 @@ impl Book<ChildProcessEngine> for TransferBook {
             TransferEvent::Removed { id } => self.transfers.removed(*id),
             // Passed on for the app to save (#43); it changes no state here.
             TransferEvent::Checkpoint { .. } => {}
+            // Passed on for the app's log (#604).
+            TransferEvent::Noted { .. } => {}
             // Kept for the next engine, and passed on for the app to save (#325).
             TransferEvent::HostLearned { memory } => {
                 self.hosts.insert(memory.host.clone(), memory.clone());

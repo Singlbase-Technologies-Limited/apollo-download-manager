@@ -1297,6 +1297,15 @@ impl Manager {
                 }
                 true
             }
+            // A line in the app's log; nothing shown (#604).
+            TransferEvent::Noted { id, note } => {
+                if let Some(app_id) = self.by_transfer.get(&id).cloned() {
+                    if let Some(download) = self.downloads.get_mut(&app_id) {
+                        download.log_note(&note);
+                    }
+                }
+                false
+            }
             // Kept for later downloads from the server, after a restart too (#325); nothing shown.
             TransferEvent::HostLearned { memory } => {
                 if let Err(e) = self.database.save_host(&memory, now_ms) {
