@@ -55,10 +55,12 @@ const fixture = (name: string): unknown =>
   JSON.parse(readFileSync(join(__dirname, '..', 'tests', 'fixtures', 'contract', name), 'utf8'));
 
 describe('contract fixtures generated from Rust', () => {
-  it('waits until: each reason, a time for all but a schedule that never opens (#593)', () => {
-    const all = fixture('waits-until.json') as unknown[];
-    expect(all.map((w) => WaitsUntilSchema.parse(w).reason)).toEqual(['schedule', 'chosenTime', 'scheduleNeverOpens']);
-    expect(() => WaitsUntilSchema.parse({ reason: 'schedule', at: null })).toThrow();
+  it('waits until: each reason, a time for all but a schedule that never opens (#593), and a moved clock (#606)', () => {
+    const all = (fixture('waits-until.json') as unknown[]).map((w) => WaitsUntilSchema.parse(w));
+    expect(all.map((w) => w.reason)).toEqual(['schedule', 'chosenTime', 'scheduleNeverOpens', 'chosenTime']);
+    expect(all[3]).toMatchObject({ clockMoved: { from: 'UTC+01:00', to: 'UTC+09:00' } });
+    expect(() => WaitsUntilSchema.parse({ reason: 'schedule', at: null, clockMoved: null })).toThrow();
+    expect(() => WaitsUntilSchema.parse({ reason: 'schedule', at: '2026-10-20T02:00', clockMoved: { from: 'a', to: 'b' } })).toThrow();
   });
 
   it('statuses: exactly the values the schema knows, in order', () => {

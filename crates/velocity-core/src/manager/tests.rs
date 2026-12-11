@@ -871,6 +871,7 @@ mod queue {
         m.move_download(&c, MoveDirection::Top).unwrap();
         let entry = |id: &String, scheduled| QueueEntry {
             start_at: None,
+            start_at_utc_offset: None,
             id: id.clone(),
             scheduled,
         };
@@ -2088,6 +2089,7 @@ mod recovery {
         db.insert_download(&new).unwrap();
         db.save_queue(&[QueueEntry {
             start_at: None,
+            start_at_utc_offset: None,
             id: "d-0007".to_owned(),
             scheduled: false,
         }])
@@ -8144,7 +8146,7 @@ mod schedule {
 /// the app was closed starts it at once.
 mod start_at {
     use super::*;
-    use crate::domain::{ScheduleWindow, WaitReason, WaitsUntil};
+    use crate::domain::{ClockMove, ScheduleWindow, WaitReason, WaitsUntil};
     use crate::queue::{QueueSettings, ScheduleSettings};
     use jiff::civil::{date, DateTime};
 
@@ -8219,7 +8221,8 @@ mod start_at {
             waits(&m, &id),
             Some(WaitsUntil {
                 reason: WaitReason::ChosenTime,
-                at: Some("2026-10-24T03:00".to_owned())
+                at: Some("2026-10-24T03:00".to_owned()),
+                clock_moved: None,
             })
         );
         m.tick(T0, on(24, 3, 0));
@@ -8253,7 +8256,8 @@ mod start_at {
             waits(&m, &id),
             Some(WaitsUntil {
                 reason: WaitReason::ScheduleNeverOpens,
-                at: None
+                at: None,
+                clock_moved: None,
             })
         );
     }
@@ -8274,7 +8278,8 @@ mod start_at {
             waits(&m, &scheduled),
             Some(WaitsUntil {
                 reason: WaitReason::Schedule,
-                at: Some("2026-10-20T02:00".to_owned())
+                at: Some("2026-10-20T02:00".to_owned()),
+                clock_moved: None,
             }),
             "a scheduled download says when the window opens"
         );
@@ -8290,6 +8295,72 @@ mod start_at {
             !control.log().contains(&"pause 1".to_owned()),
             "the window doesn't hold it back once it started"
         );
+    }
+
+    fn moved(from: &str, to: &str) -> Option<ClockMove> {
+        Some(ClockMove {
+            from: from.to_owned(),
+            to: to.to_owned(),
+        })
+    }
+
+    /// #606 (PO decision: fix the delay, and the row says the clock moved): a start time keeps
+    /// the computer's clock it was set under; once the clock is in another time zone, the row
+    /// says so. It still starts at the time chosen, by the clock now.
+    #[test]
+    fn a_start_time_set_before_the_clock_moved_says_so() {
+        let (mut m, control) = manager(QueueSettings::default());
+        m.set_utc_offset(3600);
+        m.tick(T0, on(19, 12, 0));
+        let id = m
+            .add_with(DownloadKind::Http, named("a"), at(on(24, 3, 0)), T0)
+            .unwrap();
+        assert_eq!(waits(&m, &id).unwrap().clock_moved, None, "the same clock");
+
+        m.set_utc_offset(9 * 3600);
+        m.tick(T0, on(19, 20, 0));
+        assert_eq!(
+            waits(&m, &id).unwrap().clock_moved,
+            moved("UTC+01:00", "UTC+09:00")
+        );
+        // Chosen again by the clock now, it hasn't moved.
+        m.set_start_at(&id, Some(on(24, 3, 0))).unwrap();
+        assert_eq!(waits(&m, &id).unwrap().clock_moved, None);
+        m.tick(T0, on(24, 3, 0));
+        assert_eq!(adds(&control), 1, "03:00 by the clock now");
+    }
+
+    #[test]
+    fn the_clock_a_start_time_was_set_under_is_kept_across_a_restart() {
+        let db = Arc::new(Database::open_in_memory().unwrap());
+        let id = {
+            let mut m = Manager::open(Box::new(FakeTransfer::new()), Arc::clone(&db)).unwrap();
+            m.set_utc_offset(-(5 * 3600 + 1800));
+            m.tick(T0, on(19, 1, 0));
+            m.add_with(DownloadKind::Http, named("a"), at(on(24, 2, 0)), T0)
+                .unwrap()
+        };
+        let mut m = Manager::open(Box::new(FakeTransfer::new()), db).unwrap();
+        m.set_utc_offset(0);
+        m.tick(T0, on(19, 7, 0));
+        assert_eq!(
+            waits(&m, &id).unwrap().clock_moved,
+            moved("UTC-05:30", "UTC+00:00")
+        );
+    }
+
+    /// A start time set before the clock's time zone was known (or saved before #606) says
+    /// nothing about it.
+    #[test]
+    fn a_start_time_without_a_known_clock_says_nothing_about_it() {
+        let (mut m, _) = manager(QueueSettings::default());
+        m.tick(T0, on(19, 12, 0));
+        let id = m
+            .add_with(DownloadKind::Http, named("a"), at(on(24, 3, 0)), T0)
+            .unwrap();
+        m.set_utc_offset(3600);
+        m.tick(T0, on(19, 13, 0));
+        assert_eq!(waits(&m, &id).unwrap().clock_moved, None);
     }
 
     #[test]

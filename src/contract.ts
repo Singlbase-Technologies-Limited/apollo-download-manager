@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 /** Must equal `velocity_core::COMMAND_API_VERSION`; the app refuses to start on a mismatch. */
-export const COMMAND_API_VERSION = 47;
+export const COMMAND_API_VERSION = 48;
 
 const bytes = z.number().int().nonnegative();
 
@@ -118,9 +118,14 @@ export type TorrentActivity = z.infer<typeof TorrentActivitySchema>;
  * `YYYY-MM-DDTHH:MM`; or a schedule that never opens, with no time (#593).
  */
 export const WaitsUntilSchema = z.discriminatedUnion('reason', [
-  z.strictObject({ reason: z.literal('schedule'), at: z.string() }),
-  z.strictObject({ reason: z.literal('chosenTime'), at: z.string() }),
-  z.strictObject({ reason: z.literal('scheduleNeverOpens'), at: z.null() }),
+  z.strictObject({ reason: z.literal('schedule'), at: z.string(), clockMoved: z.null() }),
+  // A chosen time set while the computer's clock was in another time zone says so (#606).
+  z.strictObject({
+    reason: z.literal('chosenTime'),
+    at: z.string(),
+    clockMoved: z.strictObject({ from: z.string(), to: z.string() }).nullable(),
+  }),
+  z.strictObject({ reason: z.literal('scheduleNeverOpens'), at: z.null(), clockMoved: z.null() }),
 ]);
 export type WaitsUntil = z.infer<typeof WaitsUntilSchema>;
 

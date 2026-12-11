@@ -13,6 +13,8 @@ pub struct QueueEntry {
     pub scheduled: bool,
     /// Its own start time, local `YYYY-MM-DDTHH:MM` (#350); schema 9.
     pub start_at: Option<String>,
+    /// The clock's UTC offset in seconds when `start_at` was set (#606); schema 11.
+    pub start_at_utc_offset: Option<i32>,
 }
 
 impl Database {
@@ -24,17 +26,18 @@ impl Database {
         // Dropped without a commit on an error: the last queue stays.
         let tx = conn.transaction()?;
         tx.execute(
-            "UPDATE downloads SET queue_position = NULL, start_at = NULL",
+            "UPDATE downloads SET queue_position = NULL, start_at = NULL, start_at_utc_offset = NULL",
             [],
         )?;
         for (position, entry) in entries.iter().enumerate() {
             let changed = tx.execute(
-                "UPDATE downloads SET queue_position = ?1, scheduled = ?2, start_at = ?3
-                 WHERE id = ?4",
+                "UPDATE downloads SET queue_position = ?1, scheduled = ?2, start_at = ?3,
+                 start_at_utc_offset = ?4 WHERE id = ?5",
                 rusqlite::params![
                     to_sql_int(position as u64)?,
                     entry.scheduled,
                     entry.start_at,
+                    entry.start_at_utc_offset,
                     entry.id
                 ],
             )?;
@@ -53,13 +56,14 @@ impl Database {
     pub fn queue(&self) -> Result<Vec<QueueEntry>, DatabaseError> {
         let conn = self.conn();
         let mut statement = conn.prepare(
-            "SELECT id, scheduled, start_at FROM downloads WHERE queue_position IS NOT NULL              ORDER BY queue_position, id",
+            "SELECT id, scheduled, start_at, start_at_utc_offset FROM downloads WHERE queue_position IS NOT NULL              ORDER BY queue_position, id",
         )?;
         let rows = statement.query_map([], |r| {
             Ok(QueueEntry {
                 id: r.get(0)?,
                 scheduled: r.get(1)?,
                 start_at: r.get(2)?,
+                start_at_utc_offset: r.get(3)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)

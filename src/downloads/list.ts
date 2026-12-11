@@ -223,7 +223,9 @@ export function statusLabel(d: DownloadRecord, now: number, opts: { needsLogin?:
   if (d.status === 'queued' && d.waitsUntil && !startTimePassed(d, now)) {
     if (d.waitsUntil.reason === 'scheduleNeverOpens') return 'Schedule never opens';
     const when = formatWhen(d.waitsUntil.at, new Date(now));
-    return d.waitsUntil.reason === 'chosenTime' ? `Starts ${when}` : `Scheduled: ${when}`;
+    if (d.waitsUntil.reason === 'schedule') return `Scheduled: ${when}`;
+    // Set before the computer's clock moved to another time zone (#606, PO decision: the row says so).
+    return d.waitsUntil.clockMoved ? `Starts ${when} (clock moved)` : `Starts ${when}`;
   }
   // Completed, and waiting for a free seeding slot (#63).
   if (d.status === 'completed' && d.torrent?.seedQueued) return 'Waiting to seed';
@@ -253,7 +255,12 @@ export function statusHelp(d: DownloadRecord, opts: { needsLogin?: boolean; maxC
     case 'queued':
     {
       const passed = opts.now !== undefined && startTimePassed(d, opts.now);
-      if (d.waitsUntil?.reason === 'chosenTime' && !passed) return `Waits for the start time you chose. ${DETAILS}`;
+      if (d.waitsUntil?.reason === 'chosenTime' && !passed) {
+        const moved = d.waitsUntil.clockMoved;
+        return moved
+          ? `Waits for the start time you chose, by the computer's clock now. The clock moved from ${moved.from} to ${moved.to} since you chose it; change the time if you meant the old clock. ${DETAILS}`
+          : `Waits for the start time you chose. ${DETAILS}`;
+      }
       // #593 (PO decision): a schedule that never opens is said, never a silent "waits for its turn".
       if (d.waitsUntil?.reason === 'scheduleNeverOpens') return `Waits for the schedule, which never opens. Change it in Settings, Queue and performance. ${DETAILS}`;
       if (d.waitsUntil?.reason === 'schedule') return `Waits for the schedule to allow downloads (Settings, Queue and performance). ${DETAILS}`;

@@ -18,6 +18,7 @@ pub mod file_move;
 pub mod fs_safety;
 pub mod history;
 pub mod keychain;
+pub mod local_clock;
 pub mod logs;
 pub mod manager;
 pub mod metalink;
@@ -103,7 +104,9 @@ use serde::Serialize;
 /// fresh link can continue.
 /// Version 46 (#593) added the wait reason `scheduleNeverOpens`, whose `waitsUntil.at` is `null`.
 /// Version 47 (#600) added `history_ids`: every history entry a query matches, whatever its page.
-pub const COMMAND_API_VERSION: u32 = 47;
+/// Version 48 (#606) added `clockMoved` in `waitsUntil`: a chosen time set while the computer's
+/// clock was in another time zone.
+pub const COMMAND_API_VERSION: u32 = 48;
 
 /// Name, version and contract version of the running application.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

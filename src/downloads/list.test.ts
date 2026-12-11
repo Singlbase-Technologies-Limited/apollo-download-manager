@@ -88,8 +88,8 @@ describe('download list logic', () => {
 
   it('says when a waiting download starts, by its own time or the schedule (#350)', () => {
     const now = new Date(2026, 9, 19, 15, 0).getTime();
-    const own = makeRecord({ status: 'queued', waitsUntil: { reason: 'chosenTime', at: '2026-10-19T18:30' } });
-    const scheduled = makeRecord({ status: 'queued', waitsUntil: { reason: 'schedule', at: '2026-10-20T02:00' } });
+    const own = makeRecord({ status: 'queued', waitsUntil: { reason: 'chosenTime', at: '2026-10-19T18:30', clockMoved: null } });
+    const scheduled = makeRecord({ status: 'queued', waitsUntil: { reason: 'schedule', at: '2026-10-20T02:00', clockMoved: null } });
     expect(statusLabel(own, now)).toBe('Starts today 18:30');
     expect(statusLabel(scheduled, now)).toBe('Scheduled: tomorrow 02:00');
     expect(statusLabel(makeRecord({ status: 'queued', waitsUntil: null }), now)).toBe('Queued');
@@ -97,15 +97,27 @@ describe('download list logic', () => {
 
   it('no longer promises a start time that has passed while it waits for a free place (#598)', () => {
     const now = new Date(2026, 11, 9, 23, 26).getTime();
-    const passed = makeRecord({ status: 'queued', waitsUntil: { reason: 'chosenTime', at: '2026-12-09T23:24' } });
+    const passed = makeRecord({ status: 'queued', waitsUntil: { reason: 'chosenTime', at: '2026-12-09T23:24', clockMoved: null } });
     expect(statusLabel(passed, now)).toBe('Queued');
     const help = statusHelp(passed, { maxConcurrent: 2, now });
     expect(help).toContain('start time you chose has passed');
     expect(help).toContain('2 downloads');
   });
 
+  it('says a start time was set before the clock moved to another time zone (#606)', () => {
+    const now = new Date(2026, 9, 19, 15, 0).getTime();
+    const moved = makeRecord({
+      status: 'queued',
+      waitsUntil: { reason: 'chosenTime', at: '2026-10-19T18:30', clockMoved: { from: 'UTC+01:00', to: 'UTC+09:00' } },
+    });
+    expect(statusLabel(moved, now)).toBe('Starts today 18:30 (clock moved)');
+    const help = statusHelp(moved, { maxConcurrent: 2, now });
+    expect(help).toContain('UTC+01:00 to UTC+09:00');
+    expect(help).toContain("by the computer's clock now");
+  });
+
   it('says a download waits for a schedule that never opens, and where to change it (#593)', () => {
-    const never = makeRecord({ status: 'queued', waitsUntil: { reason: 'scheduleNeverOpens', at: null } });
+    const never = makeRecord({ status: 'queued', waitsUntil: { reason: 'scheduleNeverOpens', at: null, clockMoved: null } });
     expect(statusLabel(never, 0)).toBe('Schedule never opens');
     expect(statusHelp(never, { maxConcurrent: 2 })).toBe('Waits for the schedule, which never opens. Change it in Settings, Queue and performance. Double-click for details.');
   });
@@ -243,7 +255,7 @@ describe('statusHelp', () => {
 
   it('says how many downloads run at once for one that waits its turn', () => {
     expect(statusHelp(makeRecord({ status: 'queued' }), { maxConcurrent: 2 })).toContain('2 downloads');
-    expect(statusHelp(makeRecord({ status: 'queued', waitsUntil: { at: '2026-11-10T08:00:00', reason: 'chosenTime' } }), { maxConcurrent: 2 })).toContain('start time');
+    expect(statusHelp(makeRecord({ status: 'queued', waitsUntil: { at: '2026-11-10T08:00:00', reason: 'chosenTime', clockMoved: null } }), { maxConcurrent: 2 })).toContain('start time');
   });
 
   it('says what a double-click does where it does more than show the details', () => {
