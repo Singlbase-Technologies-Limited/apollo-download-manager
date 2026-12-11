@@ -107,4 +107,10 @@ From most numerous and fastest to fewest and slowest. Each layer proves what the
 - **Never weaken a test to get a pass:** don't delete, skip or weaken it.
 - **Location:** Rust unit tests live next to the code in `#[cfg(test)] mod tests`. Integration and fixture tests go in a crate's `tests/` directory. Frontend tests are `src/**/*.test.ts(x)`, and script tests are `scripts/**/*.test.mjs`. Names follow [CONVENTIONS.md](CONVENTIONS.md).
 - **Determinism:** tests don't use the public network, uncontrolled timing or shared global state (see the fixture policy above).
+- **The system keychain:** the keychain tests in [`keychain.rs`](../crates/velocity-core/src/keychain.rs) use the machine's real keychain, under a service of their own, `<identifier>.tests.<pid>`, and delete what they saved when they end, even by a failed assertion. A test run killed before then can leave entries. Before #561 every run on Windows left some. To delete them on Windows (only test entries, never the app's own `.logins` ones), in PowerShell:
+
+  ```powershell
+  cmdkey /list | Select-String 'target=(\S+\.v2\.tests\.\d+)$' | ForEach-Object { cmdkey /delete:$($_.Matches[0].Groups[1].Value) }
+  ```
+
 - **Wait for what you expect, not for a fixed time.** A test that needs a message or a state waits until it arrives, bounded by a generous deadline, and only then checks that nothing more happens. A fixed window fails when the whole machine pauses: a 1 s freeze of the test process failed the manager's snapshot timing test 4 times in 16, and none of 380 runs under CPU load did (#188).
