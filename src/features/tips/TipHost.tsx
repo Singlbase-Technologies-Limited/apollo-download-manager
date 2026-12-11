@@ -11,7 +11,7 @@ import { api } from '../../lib/api';
 import { useSettings, useShellSettings } from '../../lib/queries';
 import { useDownloadsStore } from '../../stores/downloads';
 import { useUiStore, type SpotlightId } from '../../stores/ui';
-import { mayShow, TIPS, tipOf, useTipActions, useTipStore } from './tips';
+import { mayShow, nextTip, TIPS, tipOf, useTipActions, useTipStore } from './tips';
 import { tipsFor } from './triggers';
 
 /** Something else holds the user's attention: a dialog, the guide, a question, or a download asking for something. */
@@ -65,6 +65,8 @@ export function TipHost() {
   }, [pending, blocked, shell, settings, tray, sessionUsed, show, drop, actions]);
 
   const tip = current !== null && !blocked ? tipOf(current) : null;
+  // The next tip that may show (#608): the button is there only while there is one (PO decision).
+  const next = tip && shell && settings ? nextTip(tip.id, { guide: shell.guide, tips: shell.tips, settings, tray, sessionUsed }) : null;
   return (
     // The live region is always there, so the tip is announced when it appears.
     <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-10 right-4 z-40 w-[360px] max-w-[calc(100vw-2rem)]">
@@ -79,6 +81,12 @@ export function TipHost() {
           </div>
           <p className="leading-relaxed text-fg">{tip.text}</p>
           <div className="flex justify-end gap-2">
+            {next !== null ? (
+              // The tip shown stays undismissed, so it can come round again (PO decision on #608).
+              <Button variant="ghost" size="sm" className="mr-auto" onClick={() => { show(next); void actions.markShown(next); }}>
+                Next tip
+              </Button>
+            ) : null}
             <Button size="sm" onClick={() => { close(); void actions.dismiss(tip.id); }}>
               Dismiss
             </Button>

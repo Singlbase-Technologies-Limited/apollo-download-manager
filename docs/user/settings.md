@@ -26,7 +26,7 @@ The limits of every setting are in the [developer documents](../SETTINGS.md).
 
 **When downloads finish,** the power button in the status bar (at the bottom right) can put the computer to sleep, shut it down, or close Apollo Download Manager once the running downloads have all finished. Before it does, a window counts down 60 seconds, with **Cancel**; then the choice goes back to **Do nothing**. Paused, failed and seeding downloads don't count as running. A shut-down is never forced: a program with unsaved work can still stop it.
 
-**Tips** appear in a card at the bottom right, at most one a session, once the short guide after the first start was gone through or skipped, and never while a window or question is open. Each tip has **Dismiss**: a dismissed tip never shows again. There are two kinds:
+**Tips** appear in a card at the bottom right, at most one a session, once the short guide after the first start was gone through or skipped, and never while a window or question is open. Each tip has **Dismiss**: a dismissed tip never shows again. **Next tip** swaps in another tip that hasn't been dismissed, going round the list; the one you leave can come round again. It's there only while another tip is left. There are two kinds:
 
 - **A tip that turns its feature on,** with a button that does it. It shows only while that feature is off.
 - **A "Show me" tip,** for a feature with no switch: its button lights the control on the window, or opens this guide where the feature is described. It changes nothing by itself, and doesn't show again afterwards.

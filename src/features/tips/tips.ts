@@ -200,6 +200,17 @@ export function mayShow(id: TipId, c: TipContext): boolean {
   );
 }
 
+/** The tip after `current` that may show, going round and skipping `current` (#608); `null` when none is left. */
+export function nextTip(current: TipId, c: TipContext): TipId | null {
+  const from = TIPS.findIndex((t) => t.id === current);
+  for (let step = 1; step < TIPS.length; step++) {
+    const id = (TIPS[(from + step) % TIPS.length] as TipDef).id;
+    // The once-a-session rule is for tips that show by themselves; this one was asked for.
+    if (mayShow(id, { ...c, sessionUsed: false })) return id;
+  }
+  return null;
+}
+
 interface TipStore {
   /** Asked for by what just happened, waiting until nothing else is in the way. */
   pending: TipId | null;

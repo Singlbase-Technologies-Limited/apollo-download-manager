@@ -1,9 +1,9 @@
 import { emit } from '@tauri-apps/api/event';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../app/App';
-import type { DownloadsSnapshot, Settings } from '../../contract';
+import type { DownloadsSnapshot, Settings, TipId } from '../../contract';
 import { DEFAULT_LAYOUT } from '../../layout/layoutLogic';
 import { createQueryClient } from '../../lib/queries';
 import { INITIAL_LIST, useDownloadsStore } from '../../stores/downloads';
@@ -11,7 +11,7 @@ import { useUiStore } from '../../stores/ui';
 import { callsOf, emptySnapshot, fixture, installFakeBackend, setUp } from '../../test/fakeBackend';
 import { makeRecord } from '../../test/records';
 import { TipIdSchema } from '../../contract';
-import { mayShow, TIPS, useTipStore } from './tips';
+import { mayShow, nextTip, TIPS, tipOf, useTipStore } from './tips';
 
 // #460. PO decisions, 2026-11-17: a card in the corner; a Tips page under Help; no tips before the guide is seen;
 // none that repeats the guide: so three tips, network, tray and magnet files. #546 (PO decision 2026-12-08, "Build
@@ -47,6 +47,19 @@ describe('which tip may show (#460)', () => {
     expect(mayShow('restartOnNetwork', { ...ctx, tips: { ...ctx.tips, dismissed: ['restartOnNetwork'] } })).toBe(false);
     expect(mayShow('restartOnNetwork', { ...ctx, settings: { ...ctx.settings, queue: { ...ctx.settings.queue, restartOnNetwork: true } } })).toBe(false);
     expect(mayShow('closeToTray', { ...ctx, tray: false })).toBe(false);
+  });
+
+  it('finds the next tip that may show, going round and skipping dismissed ones (#608)', () => {
+    const ids = TIPS.map((t) => t.id);
+    const last = ids[ids.length - 1] as TipId;
+    // After the last tip, round to the first; a shown tip, not dismissed, comes back (PO decision).
+    expect(nextTip(last, { ...ctx, tips: { ...ctx.tips, shown: ['restartOnNetwork'] } })).toBe('restartOnNetwork');
+    // The once-a-session rule is for tips that show by themselves, not for one asked for.
+    expect(nextTip('restartOnNetwork', { ...ctx, sessionUsed: true })).toBe('closeToTray');
+    expect(nextTip('restartOnNetwork', { ...ctx, tips: { ...ctx.tips, dismissed: ['closeToTray'] } })).toBe('chooseMagnetFiles');
+    // Nothing else left: no next tip.
+    const allBut = (id: TipId) => ({ ...ctx, tips: { ...ctx.tips, dismissed: ids.filter((x) => x !== id) } });
+    expect(nextTip('checksum', allBut('checksum'))).toBeNull();
   });
 
   it('has the three tips of #460 and the nine of #546, none that the guide shows', () => {
@@ -141,6 +154,41 @@ describe('the tip card (#460)', () => {
     act(() => { useTipStore.getState().request('closeToTray'); });
     await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(screen.queryByRole('region', { name: 'Tip' })).toBeNull();
+  });
+
+  it('shows the next tip with Next tip, keeps the one before undismissed, and hides the button on the last (#608)', async () => {
+    const ids = TIPS.map((t) => t.id);
+    const keep: TipId[] = ['chooseMagnetFiles', 'checksum', 'mirrors'];
+    const state = installFakeBackend({ snapshot: emptySnapshot(), appSettings: allOff(), settings: { ...setUp(), tips: { enabled: true, shown: [], dismissed: ids.filter((id) => !keep.includes(id)) } } });
+    const user = userEvent.setup();
+    render(<App client={createQueryClient()} />);
+    await screen.findByText('No downloads yet');
+    act(() => { useTipStore.getState().request('chooseMagnetFiles'); });
+    let card = await screen.findByRole('region', { name: 'Tip' });
+    expect(card.textContent).toContain(tipOf('chooseMagnetFiles').text);
+    await user.click(within(card).getByRole('button', { name: 'Next tip' }));
+    card = await screen.findByRole('region', { name: 'Tip' });
+    expect(card.textContent).toContain(tipOf('checksum').text);
+    await waitFor(() => {
+      const saved = callsOf(state, 'set_tips').at(-1)?.args as { tips: { shown: string[]; dismissed: string[] } } | undefined;
+      expect(saved?.tips.shown).toEqual(['chooseMagnetFiles', 'checksum']);
+      expect(saved?.tips.dismissed).not.toContain('chooseMagnetFiles');
+    });
+    // By keyboard too.
+    within(card).getByRole('button', { name: 'Next tip' }).focus();
+    await user.keyboard('{Enter}');
+    card = await screen.findByRole('region', { name: 'Tip' });
+    expect(card.textContent).toContain(tipOf('mirrors').text);
+    // Round again to the first, still not dismissed.
+    await user.click(within(card).getByRole('button', { name: 'Next tip' }));
+    expect((await screen.findByRole('region', { name: 'Tip' })).textContent).toContain(tipOf('chooseMagnetFiles').text);
+    // Dismissing two leaves one: no Next tip.
+    await user.click(within(screen.getByRole('region', { name: 'Tip' })).getByRole('button', { name: 'Dismiss tip' }));
+    act(() => { useTipStore.setState({ sessionUsed: false }); useTipStore.getState().request('checksum'); });
+    await user.click(within(await screen.findByRole('region', { name: 'Tip' })).getByRole('button', { name: 'Dismiss tip' }));
+    act(() => { useTipStore.setState({ sessionUsed: false }); useTipStore.getState().request('mirrors'); });
+    card = await screen.findByRole('region', { name: 'Tip' });
+    expect(within(card).queryByRole('button', { name: 'Next tip' })).toBeNull();
   });
 
   it('shows one tip per session', async () => {
