@@ -88,6 +88,7 @@ The history's commands (#32), in the same file:
 |---|---|---|
 | `get_history` | `query`, a `HistoryQuery`: `search` (at most 1024 bytes; a name, a link, or a torrent's info hash), `status` (`completed`, `failed`, `cancelled`), `limit` (at most 1000; 200 when `null`), `offset` | `HistoryPage`: `entries`, newest first, and the `total` that match |
 | `clear_history` | — | how many entries left the history |
+| `history_ids` | `query`, a `HistoryQuery`; its `limit` and `offset` are ignored | The ids of every entry that matches, newest first, at most 10,000 (as many as `delete_history_entries` takes). Since contract version 46 (#600) |
 | `delete_history_entries` | `ids` (at most 10,000) | nothing; an id that isn't a finished download is left alone |
 | `get_storage_settings`, `set_storage_settings` | —, or `settings` | `StorageSettings` ([SETTINGS.md](SETTINGS.md#history)); `INVALID_INPUT` outside its bounds |
 

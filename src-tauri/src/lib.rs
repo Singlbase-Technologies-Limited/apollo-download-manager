@@ -123,6 +123,7 @@ pub fn run() {
             diagnostics::get_diagnostics,
             diagnostics::export_diagnostics,
             downloads::get_history,
+            downloads::history_ids,
             downloads::clear_history,
             downloads::delete_history_entries,
             downloads::get_storage_settings,

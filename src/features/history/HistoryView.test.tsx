@@ -119,8 +119,34 @@ describe('the history (#32)', () => {
     const table = await screen.findByRole('table', { name: 'History' });
     await user.click(within(table).getByRole('checkbox', { name: 'Select archive.zip' }));
     await user.click(screen.getByRole('button', { name: 'Remove selected' }));
+    // It asks first, saying how many and that files stay (#600, PO decision).
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove 1 entry from the history?' });
+    expect(dialog.textContent).toContain('Downloaded files are not deleted');
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
     await waitFor(() => { expect(callsOf(state, 'delete_history_entries')[0]?.args).toEqual({ ids: [archive.id] }); });
     expect(await screen.findByText(/Files on disk were not touched/)).toBeTruthy();
+  });
+
+  // #600 (PO decision: select all that match, then confirm): "Select every entry shown" took only the page's 100.
+  it('selects every entry that matches, not just the page, and asks before removing them', async () => {
+    const all = Array.from({ length: 250 }, (_, i) => entry(i));
+    const state = installFakeBackend({
+      history: (q) => {
+        const offset = q.offset ?? 0;
+        return { entries: all.slice(offset, offset + (q.limit ?? 100)), total: all.length };
+      },
+    });
+    const user = await openHistory();
+    const table = await screen.findByRole('table', { name: 'History' });
+    await user.click(within(table).getByRole('checkbox', { name: 'Select every entry shown' }));
+    expect(screen.getByText('100 entries on this page are selected.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Select all 250 that match' }));
+    expect(await screen.findByText('All 250 entries that match are selected.')).toBeTruthy();
+    expect(callsOf(state, 'history_ids')[0]?.args).toEqual({ query: { search: null, status: null, limit: null, offset: null } });
+    await user.click(screen.getByRole('button', { name: 'Remove selected' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove 250 entries from the history?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => { expect(callsOf(state, 'delete_history_entries')[0]?.args).toEqual({ ids: all.map((e) => e.id) }); });
   });
 
   it('clears the history only after asking, and says files stay', async () => {

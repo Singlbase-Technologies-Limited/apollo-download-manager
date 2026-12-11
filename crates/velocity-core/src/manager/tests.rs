@@ -3081,6 +3081,39 @@ mod history {
         );
     }
 
+    /// #600 (PO decision: select all that match, then confirm): every match, not just the page.
+    #[test]
+    fn the_history_gives_every_matching_id_whatever_the_page() {
+        let mut f = Fixture::new();
+        let first = f.finished("holiday.mp4", DownloadStatus::Completed, T0, false);
+        let second = f.finished("holiday-2.mp4", DownloadStatus::Failed, T0 + 1, false);
+        f.finished("notes.txt", DownloadStatus::Completed, T0 + 2, false);
+        let query = HistoryQuery {
+            search: Some("holiday".to_owned()),
+            limit: Some(1),
+            offset: Some(1),
+            ..HistoryQuery::default()
+        };
+        assert_eq!(f.m.history_ids(&query), Ok(vec![second.clone(), first]));
+        let failed = HistoryQuery {
+            status: Some(HistoryStatus::Failed),
+            ..query.clone()
+        };
+        assert_eq!(f.m.history_ids(&failed), Ok(vec![second.clone()]));
+        assert_eq!(
+            f.db.history_ids(&HistoryQuery::default(), 1).unwrap().len(),
+            1,
+            "at most as many as one batch may remove"
+        );
+        assert_eq!(
+            f.m.history_ids(&HistoryQuery {
+                search: Some("x".repeat(HistoryQuery::MAX_SEARCH_BYTES + 1)),
+                ..HistoryQuery::default()
+            }),
+            Err(ErrorCode::InvalidInput)
+        );
+    }
+
     #[test]
     fn clearing_the_history_forgets_entries_but_keeps_files_and_the_list() {
         let dir = std::env::temp_dir().join(format!("v2-history-{}", std::process::id()));

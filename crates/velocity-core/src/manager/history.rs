@@ -4,18 +4,34 @@ use super::{Manager, MAX_BATCH};
 use crate::domain::ErrorCode;
 use crate::history::{HistoryPage, HistoryQuery, StorageSettings};
 
+/// `InvalidInput` for a search longer than [`HistoryQuery::MAX_SEARCH_BYTES`].
+fn check_search(query: &HistoryQuery) -> Result<(), ErrorCode> {
+    if query
+        .search
+        .as_ref()
+        .is_some_and(|s| s.len() > HistoryQuery::MAX_SEARCH_BYTES)
+    {
+        return Err(ErrorCode::InvalidInput);
+    }
+    Ok(())
+}
+
 impl Manager {
     /// A page of the history, newest first. `InvalidInput` for a search longer than
     /// [`HistoryQuery::MAX_SEARCH_BYTES`].
     pub fn history(&self, query: &HistoryQuery) -> Result<HistoryPage, ErrorCode> {
-        if query
-            .search
-            .as_ref()
-            .is_some_and(|s| s.len() > HistoryQuery::MAX_SEARCH_BYTES)
-        {
-            return Err(ErrorCode::InvalidInput);
-        }
+        check_search(query)?;
         self.database.history(query).map_err(|e| e.code)
+    }
+
+    /// The ids of every entry `query` matches, newest first, whatever its page: at most
+    /// [`MAX_BATCH`], as many as [`Manager::delete_history`] takes at once (#600). `InvalidInput`
+    /// as [`Manager::history`].
+    pub fn history_ids(&self, query: &HistoryQuery) -> Result<Vec<String>, ErrorCode> {
+        check_search(query)?;
+        self.database
+            .history_ids(query, MAX_BATCH)
+            .map_err(|e| e.code)
     }
 
     /// Clears the history; returns how many entries left it. Files and the list are untouched.

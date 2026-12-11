@@ -14,6 +14,36 @@ const FINISHED: &str = "status IN ('completed', 'seeding', 'failed', 'removed')"
 /// When an entry finished, for ordering and retention.
 const FINISHED_AT: &str = "COALESCE(completed_at_ms, created_at_ms)";
 
+/// What `query` matches, whatever its page: the `WHERE` clause, and its parameters `?1` (the
+/// search as a `LIKE` pattern), `?2` (the search as typed, for an info hash) and `?3` (the status).
+fn matching(query: &HistoryQuery) -> (String, Option<String>, Option<&str>, Option<&'static str>) {
+    let raw = query
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    // `%`, `_` and the escape itself are searched for as themselves.
+    let like = raw.map(|s| {
+        let escaped = s
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        format!("%{escaped}%")
+    });
+    let status = query.status.map(|s| match s {
+        HistoryStatus::Completed => "completed",
+        HistoryStatus::Failed => "failed",
+        HistoryStatus::Cancelled => "removed",
+    });
+    let filter = format!(
+        "in_history = 1 AND {FINISHED}
+         AND (?1 IS NULL OR file_name LIKE ?1 ESCAPE '\\' OR source_url LIKE ?1 ESCAPE '\\'
+              OR info_hash = lower(?2) OR info_hash_v2 = lower(?2))
+         AND (?3 IS NULL OR status = ?3 OR (?3 = 'completed' AND status = 'seeding'))"
+    );
+    (filter, like, raw, status)
+}
+
 impl Database {
     /// A page of the history, newest first.
     pub fn history(&self, query: &HistoryQuery) -> Result<HistoryPage, DatabaseError> {
@@ -22,30 +52,7 @@ impl Database {
             .unwrap_or(HistoryQuery::DEFAULT_LIMIT)
             .min(HistoryQuery::MAX_LIMIT);
         let offset = query.offset.unwrap_or(0);
-        let raw = query
-            .search
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty());
-        // `%`, `_` and the escape itself are searched for as themselves.
-        let like = raw.map(|s| {
-            let escaped = s
-                .replace('\\', "\\\\")
-                .replace('%', "\\%")
-                .replace('_', "\\_");
-            format!("%{escaped}%")
-        });
-        let status = query.status.map(|s| match s {
-            HistoryStatus::Completed => "completed",
-            HistoryStatus::Failed => "failed",
-            HistoryStatus::Cancelled => "removed",
-        });
-        let filter = format!(
-            "in_history = 1 AND {FINISHED}
-             AND (?1 IS NULL OR file_name LIKE ?1 ESCAPE '\\' OR source_url LIKE ?1 ESCAPE '\\'
-                  OR info_hash = lower(?2) OR info_hash_v2 = lower(?2))
-             AND (?3 IS NULL OR status = ?3 OR (?3 = 'completed' AND status = 'seeding'))"
-        );
+        let (filter, like, raw, status) = matching(query);
         let conn = self.conn();
         let total: i64 = conn.query_row(
             &format!("SELECT count(*) FROM downloads WHERE {filter}"),
@@ -117,6 +124,31 @@ impl Database {
             entries,
             total: from_sql_int(total)?,
         })
+    }
+
+    /// The ids of every entry `query` matches, newest first, whatever its page; at most `max`
+    /// (#600: "select all that match").
+    pub fn history_ids(
+        &self,
+        query: &HistoryQuery,
+        max: usize,
+    ) -> Result<Vec<String>, DatabaseError> {
+        let (filter, like, raw, status) = matching(query);
+        let conn = self.conn();
+        let mut statement = conn.prepare(&format!(
+            "SELECT id FROM downloads WHERE {filter}
+             ORDER BY {FINISHED_AT} DESC, id DESC LIMIT ?4"
+        ))?;
+        let rows = statement.query_map(
+            params![
+                like,
+                raw,
+                status,
+                to_sql_int(u64::try_from(max).unwrap_or(u64::MAX))?
+            ],
+            |r| r.get::<_, String>(0),
+        )?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Clears the history: entries out of the list are deleted, the others only leave the

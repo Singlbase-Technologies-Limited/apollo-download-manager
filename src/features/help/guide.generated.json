@@ -4196,6 +4196,43 @@
           "content": [
            {
             "type": "text",
+            "text": "Select every entry shown"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " selects the page's 100; when more match, "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Select all … that match"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " selects them all, up to 10,000 at once."
+         }
+        ]
+       }
+      ],
+      [
+       {
+        "type": "paragraph",
+        "content": [
+         {
+          "type": "text",
+          "text": ""
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
             "text": "Remove selected"
            }
           ]
@@ -4215,7 +4252,7 @@
          },
          {
           "type": "text",
-          "text": " (which asks first) forget entries only. Files on disk are never touched, and a download still in the list stays there."
+          "text": " ask first, and forget entries only. Files on disk are never touched, and a download still in the list stays there."
          }
         ]
        }
@@ -4276,7 +4313,7 @@
     {
      "anchor": "the-history",
      "heading": "The history",
-     "text": "History, in the navigation's Library, lists every finished download, newest first, 100 a page, including those removed from the list: how each ended and, for a failure, why. Search it, and filter it by completed, failed or cancelled. Again opens the Add dialog with the entry's link. Remove selected and Clear history (which asks first) forget entries only. Files on disk are never touched, and a download still in the list stays there. How long entries are kept is in Settings, History and storage: 90 days and 10,000 entries by default; 0 days keeps them forever."
+     "text": "History, in the navigation's Library, lists every finished download, newest first, 100 a page, including those removed from the list: how each ended and, for a failure, why. Search it, and filter it by completed, failed or cancelled. Again opens the Add dialog with the entry's link. Select every entry shown selects the page's 100; when more match, Select all … that match selects them all, up to 10,000 at once. Remove selected and Clear history ask first, and forget entries only. Files on disk are never touched, and a download still in the list stays there. How long entries are kept is in Settings, History and storage: 90 days and 10,000 entries by default; 0 days keeps them forever."
     }
    ],
    "file": "download-list.md"

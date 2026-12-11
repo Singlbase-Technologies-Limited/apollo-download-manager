@@ -352,6 +352,8 @@ export function installFakeBackend(over: Partial<FakeState> = {}): FakeState {
           return state.history(args.query as HistoryQuery);
         case 'clear_history':
           return 2;
+        case 'history_ids':
+          return state.history({ ...(args.query as HistoryQuery), limit: 10_000, offset: 0 }).entries.map((e) => e.id);
         case 'delete_history_entries':
           return null;
         // The title bar's window buttons.
