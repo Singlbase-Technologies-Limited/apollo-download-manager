@@ -24,7 +24,7 @@ Choose **Add download** at the top of the navigation, or press **Ctrl+N**. It al
 - **`.torrent` files** on your computer, with **Choose .torrent files…**.
 - **Metalink files** (`.metalink`, `.meta4`) on your computer, with **Choose Metalink files…**: each adds every file it lists, in its subfolders inside the chosen folder. Metalink must be on in Settings, Advanced; while it's off, the file is refused with the reason ([Protocols and limits](protocols.md#metalink)).
 
-A link Apollo Download Manager can't download is refused in the dialog, with the reason, for example "Only http, https, ftp, ftps, sftp and magnet links are supported." Links with spaces or control characters are refused too.
+A line Apollo Download Manager can't download is refused in the dialog, with the reason, for example "Only http, https, ftp, ftps, sftp and magnet links are supported." Each line counts as one link, so a line with a space in it, such as two links on one line, is refused too: "Put one link on each line." The other links are still added: the refused lines are left out, and stay in the box afterwards so you can fix them.
 
 ## Before you add
 

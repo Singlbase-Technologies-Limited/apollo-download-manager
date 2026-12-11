@@ -168,6 +168,8 @@ describe('the download list (V1)', () => {
     const user = userEvent.setup();
     renderApp();
     await rowFor('archive.zip');
+    // A short hint fits beside the details panel at the default window size (PO decision on #563).
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search downloads' }).placeholder).toBe('Search downloads (Ctrl+F)');
     await user.type(screen.getByRole('searchbox', { name: 'Search downloads' }), 'movie');
     const g = await grid();
     await waitFor(() => { expect(within(g).queryByText('archive.zip')).toBeNull(); });

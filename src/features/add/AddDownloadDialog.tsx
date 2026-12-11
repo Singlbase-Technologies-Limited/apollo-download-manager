@@ -48,6 +48,12 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 /** The Add download dialog (#60, V1 #42): one form for links, magnet links and `.torrent` files. */
+/** How the Links field opens its error for `bad` lines: left out when other links are added (#562). */
+function leftOut(bad: number, others: boolean): string {
+  if (others) return bad === 1 ? '1 line can’t be added and is left out. ' : `${String(bad)} lines can’t be added and are left out. `;
+  return bad === 1 ? '' : `${String(bad)} lines can’t be added. `;
+}
+
 export function AddDownloadDialog() {
   const { open, prefill } = useUiStore((s) => s.addDialog);
   const closeAdd = useUiStore((s) => s.closeAdd);
@@ -107,13 +113,15 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
   const [continuing, setContinuing] = useState<string | null>(null);
 
   const files = torrentFiles.length + metalinkFiles.length;
+  // One link per line; a line that isn't a link is left out, and the others are added (#562).
+  const lines = useMemo(() => (files > 0 ? [] : splitLinks(text)), [text, files]);
+  const invalid = lines.filter((l) => linkProblem(l, capabilities) !== null);
+  const firstInvalid = invalid[0];
   // Pattern links such as file[001-100].zip become one link per value (#468).
-  const expanded = useMemo(() => expandLinks(files > 0 ? [] : splitLinks(text)), [text, files]);
+  const expanded = useMemo(() => expandLinks(lines.filter((l) => linkProblem(l, capabilities) === null)), [lines, capabilities]);
   const links = expanded.links;
   const pattern = expanded.patterns[0];
   const kinds = links.map(linkKind);
-  const invalid = links.filter((l) => linkProblem(l, capabilities) !== null);
-  const firstInvalid = invalid[0];
   const single = links.length === 1 && files === 0 ? links[0] : undefined;
   const singleDirect = single !== undefined && (kinds[0] === 'http' || kinds[0] === 'ftp' || kinds[0] === 'sftp') ? single : undefined;
   /** The one `http`, `https` or `ftp` link mirrors can be chosen for (#324). */
@@ -159,7 +167,7 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
   const choice = fileChoice(torrentFilesOf, chosen);
 
   const nothing = links.length === 0 && files === 0;
-  const blocked = nothing || expanded.error !== null || invalid.length > 0 || tooMany || headers.error !== null || checksum.error !== null || (missingChosen && !createDirectory);
+  const blocked = nothing || expanded.error !== null || tooMany || headers.error !== null || checksum.error !== null || (missingChosen && !createDirectory);
 
   const browse = async () => {
     try {
@@ -267,9 +275,12 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
       const next = sortOutcome(results, req, addedBefore);
       if (next.conflicts.length === 0 && next.duplicates.length === 0 && next.errors.length === 0) {
         toast.success(next.added === 1 ? 'Download added' : `${plural(next.added, 'download')} added`);
-        onClose();
+        // The lines left out stay in the box, so nothing is lost (PO decision on #562).
+        if (invalid.length > 0) setText(invalid.join('\n'));
+        else onClose();
         return;
       }
+      if (invalid.length > 0) setText(invalid.join('\n'));
       setOutcome(next);
     } catch (e) {
       setFormError(toApiError(e).message);
@@ -468,7 +479,7 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
                   expanded.error !== null
                     ? expanded.error
                     : firstInvalid !== undefined
-                    ? `${invalid.length === 1 ? '' : `${String(invalid.length)} links can’t be added. `}${linkForDisplay(firstInvalid)}: ${linkProblem(firstInvalid, capabilities) ?? ''}`
+                    ? `${leftOut(invalid.length, links.length > 0)}${linkForDisplay(firstInvalid)}: ${linkProblem(firstInvalid, capabilities) ?? ''}`
                     : tooMany
                       ? `At most ${String(MAX_ADD)} links can be added at once.`
                       : null
