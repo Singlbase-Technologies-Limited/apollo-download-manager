@@ -58,6 +58,22 @@ export interface Size {
   height: number;
 }
 
+/** The ring's room around the lit control, and the width of its outline. */
+const RING_PAD = 4;
+const RING_OUTLINE = 2;
+
+/**
+ * The ring around the lit control: `RING_PAD` out on each side, less where the window's edge leaves no room for it and
+ * its outline, so a control in the title bar keeps its whole ring (#563).
+ */
+export function ringBox(target: Box, view: Size): Box {
+  const left = Math.max(Math.min(RING_OUTLINE, target.left), target.left - RING_PAD);
+  const top = Math.max(Math.min(RING_OUTLINE, target.top), target.top - RING_PAD);
+  const right = Math.min(Math.max(view.width - RING_OUTLINE, target.left + target.width), target.left + target.width + RING_PAD);
+  const bottom = Math.min(Math.max(view.height - RING_OUTLINE, target.top + target.height), target.top + target.height + RING_PAD);
+  return { left, top, width: right - left, height: bottom - top };
+}
+
 /** Room kept between the bubble and the window's edges, and between the bubble and what it points at. */
 const EDGE = 8;
 const GAP = 12;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeBubble, TOUR_STEPS } from './guideLogic';
+import { placeBubble, ringBox, TOUR_STEPS } from './guideLogic';
 
 const view = { width: 1280, height: 800 };
 const bubble = { width: 320, height: 180 };
@@ -35,5 +35,19 @@ describe('the guide after Get started (#463)', () => {
     const p = placeBubble({ left: 8, top: 40, width: 40, height: 40 }, bubble, { width: 360, height: 640 });
     expect(p.left).toBeGreaterThanOrEqual(8);
     expect(p.left + bubble.width).toBeLessThanOrEqual(352);
+  });
+
+  it('draws the ring around a control, 4 px out, with room for its 2 px outline', () => {
+    expect(ringBox({ left: 100, top: 100, width: 40, height: 20 }, view)).toEqual({ left: 96, top: 96, width: 48, height: 28 });
+  });
+
+  it('keeps the ring and its outline inside the window for a control at its edge (#563)', () => {
+    // Settings in the 32 px title bar, 2 px from the top and 4 px from the right.
+    const ring = ringBox({ left: 1240, top: 2, width: 36, height: 28 }, view);
+    expect(ring.top).toBeGreaterThanOrEqual(2);
+    expect(ring.left + ring.width).toBeLessThanOrEqual(view.width - 2);
+    // It still surrounds the control.
+    expect(ring.top).toBeLessThanOrEqual(2);
+    expect(ring.left + ring.width).toBeGreaterThanOrEqual(1276);
   });
 });

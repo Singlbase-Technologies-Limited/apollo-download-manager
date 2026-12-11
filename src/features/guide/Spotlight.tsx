@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { placeBubble, type Box } from './guideLogic';
+import { placeBubble, ringBox, type Box } from './guideLogic';
 
 /** The control to light, by its `data-tour` mark; `null` when it isn't on screen. */
 function boxOf(target: string): Box | null {
@@ -84,7 +84,7 @@ export function Spotlight({ target, title, text, above, onEscape, children }: { 
           className="pointer-events-none fixed rounded-lg transition-all motion-reduce:transition-none"
           // The accent ring and the dim layer are one box-shadow: a `ring-*` class is a box-shadow too, and the dim
           // layer's replaced it, so the lit control had no outline.
-          style={{ left: box.left - 4, top: box.top - 4, width: box.width + 8, height: box.height + 8, boxShadow: '0 0 0 2px var(--accent), 0 0 0 9999px var(--tour-dim)' }}
+          style={{ ...ringBox(box, { width: window.innerWidth, height: window.innerHeight }), boxShadow: '0 0 0 2px var(--accent), 0 0 0 9999px var(--tour-dim)' }}
         />
       ) : (
         <div aria-hidden className="fixed inset-0 bg-[var(--tour-dim)]" />

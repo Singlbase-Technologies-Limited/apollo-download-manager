@@ -250,7 +250,7 @@ export function DownloadsView({ view }: { view: ListView }) {
         <div className="flex-1" />
         <div className="relative w-64 min-w-28 shrink">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <Input ref={searchRef} type="search" value={search} onChange={(e) => { setSearch(e.target.value); }} placeholder="Search name, link or folder (Ctrl+F)" aria-label="Search downloads" className="pl-8" />
+          <Input ref={searchRef} type="search" value={search} onChange={(e) => { setSearch(e.target.value); }} placeholder="Search downloads (Ctrl+F)" aria-label="Search downloads" className="pl-8" />
         </div>
         <DropdownPrimitive.Root>
           <DropdownPrimitive.Trigger asChild>

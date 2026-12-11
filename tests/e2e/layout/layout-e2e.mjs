@@ -156,6 +156,8 @@ async function tourChecks() {
       ['min-960x600', 960, 600, 'full'],
       ['laptop-1366x768-rail', 1366, 768, 'rail'],
       ['laptop-1366x768-hidden', 1366, 768, 'hidden'],
+      // The window's size when it first opens, where the ring left the top edge (#563).
+      ['default-1375x900', 1375, 900, 'full'],
     ]) {
       const { ctx, page } = await newPage(w, h);
       await open(page, `fresh=1&theme=${theme}&guide=unseen&sidebar=${sidebar}`);
@@ -177,6 +179,8 @@ async function tourChecks() {
         if (!b || b.l < 0 || b.t < 0 || b.r > shape.vw || b.b > shape.vh) problems.push(`step ${String(step)}: the bubble leaves the window`);
         const r = shape.ring;
         if (!t || !r || !(r.l <= t.x + 1 && r.t <= t.y + 1 && r.r >= t.x + t.width - 1 && r.b >= t.y + t.height - 1)) problems.push(`step ${String(step)} (${shape.id}): the light isn't on the control`);
+        // The ring's 2 px outline is drawn outside its box: both stay in the window (#563).
+        if (r && (r.l < 2 || r.t < 2 || r.r > shape.vw - 2 || r.b > shape.vh - 2)) problems.push(`step ${String(step)} (${shape.id}): the ring leaves the window`);
         if (b && r && !(b.r <= r.l || b.l >= r.r || b.b <= r.t || b.t >= r.b) && target !== 'toolbar' && target !== 'nav') problems.push(`step ${String(step)}: the bubble covers the control`);
         if (step === 1 || step === 6) await shot(page, `guide-${label}-${theme}-step${String(step)}`);
         await dialog.getByRole('button', { name: step === 6 ? 'Done' : 'Next' }).click();
