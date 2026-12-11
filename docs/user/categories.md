@@ -27,7 +27,7 @@ Two categories can list the same extension. A file with it goes to the one liste
 
 When you add a download, Apollo Download Manager chooses:
 
-1. **The category:** the one you choose. Otherwise, with **Sort into categories by file type** on, the one for the file's extension; a torrent takes the category of its largest file.
+1. **The category:** the one you choose. Otherwise, with **Sort into categories by file type** on, the one for the file's extension; a torrent takes the category of its largest file. When the server sends a file name of its own, such as `Setup-2.1.exe` for a link ending in `setup.zip`, the category changes to the one for that name a moment after the download starts; the file stays in the folder it started in.
 2. **The folder:** the one you choose. Otherwise the category's own folder. Otherwise the default download folder, in a subfolder named after the category when **A folder for each category** is on.
 
 Both switches are in Settings, Downloads, and both are on by default. A missing category subfolder is created when you add the download; any other missing folder is offered in the Add dialog as **Create this folder**.

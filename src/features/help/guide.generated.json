@@ -7991,7 +7991,23 @@
          },
          {
           "type": "text",
-          "text": " on, the one for the file's extension; a torrent takes the category of its largest file."
+          "text": " on, the one for the file's extension; a torrent takes the category of its largest file. When the server sends a file name of its own, such as "
+         },
+         {
+          "type": "code",
+          "text": "Setup-2.1.exe"
+         },
+         {
+          "type": "text",
+          "text": " for a link ending in "
+         },
+         {
+          "type": "code",
+          "text": "setup.zip"
+         },
+         {
+          "type": "text",
+          "text": ", the category changes to the one for that name a moment after the download starts; the file stays in the folder it started in."
          }
         ]
        }
@@ -8281,7 +8297,7 @@
     {
      "anchor": "where-a-download-goes",
      "heading": "Where a download goes",
-     "text": "When you add a download, Apollo Download Manager chooses: The category: the one you choose. Otherwise, with Sort into categories by file type on, the one for the file's extension; a torrent takes the category of its largest file. The folder: the one you choose. Otherwise the category's own folder. Otherwise the default download folder, in a subfolder named after the category when A folder for each category is on. Both switches are in Settings, Downloads, and both are on by default. A missing category subfolder is created when you add the download; any other missing folder is offered in the Add dialog as Create this folder. You can change a download's category later, with Edit… in its details panel. Its file then moves to the folder a new download of that category would get, and a message says where it went: A finished download moves at once. An unfinished one, paused, waiting or failed, moves its partial file and carries on from where it was, in the new folder. A running one is paused, moved, and carries on by itself. A name already taken in the new folder is never replaced: the moved file gets the next free name, such as report (1).pdf. Moving to another drive copies the file first, and removes the original only once the copy is complete. A torrent moves too, and keeps seeding from its new folder. If a file or folder with its name is already there, the torrent stays where it is, and the message says so. A file that can't move, because it was deleted or its drive is gone, stays where it is. The category still changes, and the message says why."
+     "text": "When you add a download, Apollo Download Manager chooses: The category: the one you choose. Otherwise, with Sort into categories by file type on, the one for the file's extension; a torrent takes the category of its largest file. When the server sends a file name of its own, such as Setup-2.1.exe for a link ending in setup.zip, the category changes to the one for that name a moment after the download starts; the file stays in the folder it started in. The folder: the one you choose. Otherwise the category's own folder. Otherwise the default download folder, in a subfolder named after the category when A folder for each category is on. Both switches are in Settings, Downloads, and both are on by default. A missing category subfolder is created when you add the download; any other missing folder is offered in the Add dialog as Create this folder. You can change a download's category later, with Edit… in its details panel. Its file then moves to the folder a new download of that category would get, and a message says where it went: A finished download moves at once. An unfinished one, paused, waiting or failed, moves its partial file and carries on from where it was, in the new folder. A running one is paused, moved, and carries on by itself. A name already taken in the new folder is never replaced: the moved file gets the next free name, such as report (1).pdf. Moving to another drive copies the file first, and removes the original only once the copy is complete. A torrent moves too, and keeps seeding from its new folder. If a file or folder with its name is already there, the torrent stays where it is, and the message says so. A file that can't move, because it was deleted or its drive is gone, stays where it is. The category still changes, and the message says why."
     }
    ],
    "file": "categories.md"
