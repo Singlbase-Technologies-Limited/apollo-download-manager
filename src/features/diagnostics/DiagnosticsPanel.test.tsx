@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Toaster } from 'sonner';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,8 @@ import { TooltipProvider } from '../../components/Tooltip';
 import type { DiagnosticReport } from '../../contract';
 import { ERROR_MESSAGES } from '../../lib/errors';
 import { createQueryClient } from '../../lib/queries';
-import { callsOf, fixture, installFakeBackend } from '../../test/fakeBackend';
+import { useDownloadsStore } from '../../stores/downloads';
+import { callsOf, emptySnapshot, fixture, installFakeBackend } from '../../test/fakeBackend';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
 
 // The diagnostics panel (#28, V1's DiagnosticsPanel). #30 puts it on the Settings screen (PO decision on #28), so it
@@ -84,6 +85,23 @@ describe('the diagnostics panel (#28)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Restart engine' }));
     await waitFor(() => { expect(callsOf(state, 'restart_engine')).toHaveLength(1); });
     await waitFor(() => { expect(callsOf(state, 'get_diagnostics').length).toBeGreaterThan(1); });
+  });
+
+  // #566: read while the helper was starting again, libtorrent's version stayed "Not reported" for good.
+  it('shows the torrent helper’s version again once it runs after a restart', async () => {
+    let version: string | null = null;
+    installFakeBackend({ diagnostics: () => ({ ...sample, libtorrent: version }) });
+    act(() => { useDownloadsStore.setState({ snapshot: { ...emptySnapshot(), torrentEngine: { state: 'restarting', attempt: 1 } } }); });
+    try {
+      renderPanel();
+      const engines = await screen.findByRole('region', { name: 'Engines' });
+      expect(engines.textContent).toContain('Not reported');
+      version = '2.0.11.0';
+      act(() => { useDownloadsStore.setState({ snapshot: { ...emptySnapshot(), torrentEngine: { state: 'running' } } }); });
+      await waitFor(() => { expect(engines.textContent).toContain('libtorrent 2.0.11.0'); });
+    } finally {
+      act(() => { useDownloadsStore.setState({ snapshot: null }); });
+    }
   });
 
   it('says why the diagnostics couldn’t be read', async () => {

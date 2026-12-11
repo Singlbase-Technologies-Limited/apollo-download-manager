@@ -20,6 +20,7 @@ Choose **Add download** at the top of the navigation, or press **Ctrl+N**. It al
   - `part-[a-e].rar` adds `part-a.rar` to `part-e.rar`; `[A-Z]` works for capitals.
   - One range per link, from the smaller end. All the links together still count toward the 500.
 - **Magnet links,** and **links to `.torrent` files**: Apollo Download Manager downloads the `.torrent` file first, for up to 60 seconds, then adds the torrent.
+- **Torrent links without a `.torrent` ending,** such as `…/releases/2026.12.01/torrent/`: they download like any link, and when the server says the file is a torrent, or names it `.torrent`, Apollo Download Manager adds the torrent in the same folder once the file is in. The `.torrent` file stays there as a completed download.
 - **`.torrent` files** on your computer, with **Choose .torrent files…**.
 - **Metalink files** (`.metalink`, `.meta4`) on your computer, with **Choose Metalink files…**: each adds every file it lists, in its subfolders inside the chosen folder. Metalink must be on in Settings, Advanced; while it's off, the file is refused with the reason ([Protocols and limits](protocols.md#metalink)).
 

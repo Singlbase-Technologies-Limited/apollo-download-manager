@@ -120,6 +120,23 @@ void Session::apply_config(SessionConfig const& cfg) const {
     ses_->apply_settings(make_pack(cfg));
 }
 
+// Disconnects every torrent's peers at once, not gracefully (#560), and forgets them, so none is
+// reached again the old way; then asks the trackers and the DHT for peers, which new sockets
+// reach under the settings applied before. A paused torrent stays paused.
+void Session::reconnect_peers() const {
+    std::vector<lt::torrent_handle> all;
+    {
+        std::lock_guard<std::mutex> g(mu_);
+        for (auto const& kv : by_id_)
+            if (kv.second.is_valid()) all.push_back(kv.second);
+    }
+    for (auto& h : all) {
+        h.clear_peers();
+        h.force_reannounce(0, -1, lt::torrent_handle::ignore_min_interval);
+        h.force_dht_announce();
+    }
+}
+
 lt::torrent_handle Session::handle(std::uint64_t id) const {
     std::lock_guard<std::mutex> g(mu_);
     auto it = by_id_.find(id);

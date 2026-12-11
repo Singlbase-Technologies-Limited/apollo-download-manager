@@ -26,6 +26,7 @@ public:
     ~Session();
 
     void apply_config(SessionConfig const& cfg) const;
+    void reconnect_peers() const;
     std::uint64_t add(AddParams const& p) const;
     bool remove(std::uint64_t id) const;
     TorrentStatus status(std::uint64_t id) const;

@@ -171,6 +171,10 @@ pub mod ffi {
         fn version() -> String;
 
         fn apply_config(self: &Session, cfg: &SessionConfig) -> Result<()>;
+        /// Closes every torrent's peer connections at once and asks its trackers and the DHT for
+        /// peers again, reached under the settings applied last (#560: `listen_interfaces` and
+        /// `outgoing_interfaces` only reach new sockets). A paused torrent stays paused.
+        fn reconnect_peers(self: &Session) -> Result<()>;
         fn add(self: &Session, p: &AddParams) -> Result<u64>;
         /// Keeps the files. Returns false for an unknown id.
         fn remove(self: &Session, id: u64) -> bool;

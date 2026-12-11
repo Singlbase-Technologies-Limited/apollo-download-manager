@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, RefreshCw, RotateCw } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -65,6 +65,13 @@ export function DiagnosticsPanel() {
   // The engines' health follows the live snapshot when there is one.
   const live = useDownloadsStore((s) => s.snapshot);
   const [busy, setBusy] = useState<string | null>(null);
+  // libtorrent's version is asked of the running helper. Read while it starts again, after a restart or a crash, it
+  // isn't there yet; once the helper runs, the report is read again (#566).
+  const helperRunning = live?.torrentEngine.state === 'running';
+  const versionMissing = report.data !== undefined && report.data.libtorrent === null;
+  useEffect(() => {
+    if (helperRunning && versionMissing) void qc.invalidateQueries({ queryKey: KEY });
+  }, [helperRunning, versionMissing, qc]);
 
   const run = async (what: string, fn: () => Promise<void>) => {
     setBusy(what);
