@@ -356,6 +356,12 @@ fn curl_failure(kind: CurlFailure) -> (FailureClass, &'static str) {
             Permanent,
             "The address, or a redirect, uses a protocol that is not allowed.",
         ),
+        // The only case today: an SFTP link with an HTTPS proxy set (PO decision on #596).
+        CurlFailure::ProxyUnsupported => (
+            Permanent,
+            "SFTP can't go through an HTTPS proxy. Choose an HTTP or SOCKS5 proxy in Settings, \
+             Proxy.",
+        ),
         CurlFailure::InsecureRedirect => (
             Permanent,
             "The server redirected to an insecure http:// address, which isn't allowed.",
@@ -811,6 +817,22 @@ mod tests {
         assert!(!e.message.contains("no such file"), "{}", e.message);
         assert_eq!(e.detail.as_deref(), Some("SFTP: no such file"));
         assert!(e.host_key.is_none());
+    }
+
+    #[test]
+    fn an_sftp_link_through_an_https_proxy_names_the_proxy() {
+        // #596: it said "The address, or a redirect, uses a protocol that is not allowed."
+        let e = fetch_failure(FetchError::Sftp {
+            kind: CurlFailure::ProxyUnsupported,
+            message: "SFTP can't go through an HTTPS proxy; choose an HTTP or SOCKS5 proxy in \
+                      Settings, Proxy"
+                .to_owned(),
+        });
+        assert_eq!(e.class, FailureClass::Permanent);
+        assert!(e.message.contains("HTTPS proxy"), "{}", e.message);
+        assert!(e.message.contains("Settings, Proxy"), "{}", e.message);
+        assert!(!e.message.contains("not allowed"), "{}", e.message);
+        assert!(!e.no_network && !e.login_required);
     }
 
     #[test]
