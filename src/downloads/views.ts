@@ -10,7 +10,8 @@ const VIEW_STATUSES: Record<Exclude<ListView, 'all'>, readonly DownloadStatus[]>
   // A seeding torrent has finished downloading, so it is listed as completed too.
   completed: ['completed', 'seeding'],
   seeding: ['seeding'],
-  failed: ['failed', 'removed'],
+  // Only what failed: a cancelled download is in All only, so the count is exact (#601, PO decision).
+  failed: ['failed'],
 };
 
 export function matchesView(d: DownloadRecord, view: ListView): boolean {

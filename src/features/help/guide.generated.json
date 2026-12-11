@@ -3249,7 +3249,7 @@
       },
       {
        "type": "text",
-       "text": " in the navigation are All Downloads, Downloading, Queued, Completed, Seeding and Failed, each with its count. Choose a category below them to show only its downloads. "
+       "text": " in the navigation are All Downloads, Downloading, Queued, Completed, Seeding and Failed, each with its count. A cancelled download that is still in the list shows under All Downloads only. Choose a category below them to show only its downloads. "
       },
       {
        "type": "strong",
@@ -4293,7 +4293,7 @@
     {
      "anchor": "the-lists",
      "heading": "The lists",
-     "text": "The lists in the navigation are All Downloads, Downloading, Queued, Completed, Seeding and Failed, each with its count. Choose a category below them to show only its downloads. Search (Ctrl+F) looks in the name, the link and the folder. To make room, collapse the navigation to icons with the button at its bottom; the same button, or a drag of its edge, opens it again. Hovering a download shows a name, folder or category that doesn't fit its column in full, and hovering its status says what the status means and what to do, such as why it failed, or that a double-click opens it. A screen reader reads the same help with the row. Columns: click a column's name to sort by it, and again to reverse. Choose columns shows or hides any of the 13 columns; Name is always shown, and Reset to default columns brings back the default eight. Drag a column's edge to resize it, or focus the edge and use the arrow keys; Home or a double-click restores its width. Widths are kept. Speed and time left show only while data arrives. The speed is measured over the last 5 seconds. Time left uses the average speed since the speed last changed, so a short slowdown barely moves it, and appears after the first 3 seconds. Avg. speed is the average while the download ran, shown once data has arrived, and Started is when it first ran. A notice above the list says when the transfer engine isn't running, so waiting downloads aren't mistaken for stuck ones."
+     "text": "The lists in the navigation are All Downloads, Downloading, Queued, Completed, Seeding and Failed, each with its count. A cancelled download that is still in the list shows under All Downloads only. Choose a category below them to show only its downloads. Search (Ctrl+F) looks in the name, the link and the folder. To make room, collapse the navigation to icons with the button at its bottom; the same button, or a drag of its edge, opens it again. Hovering a download shows a name, folder or category that doesn't fit its column in full, and hovering its status says what the status means and what to do, such as why it failed, or that a double-click opens it. A screen reader reads the same help with the row. Columns: click a column's name to sort by it, and again to reverse. Choose columns shows or hides any of the 13 columns; Name is always shown, and Reset to default columns brings back the default eight. Drag a column's edge to resize it, or focus the edge and use the arrow keys; Home or a double-click restores its width. Widths are kept. Speed and time left show only while data arrives. The speed is measured over the last 5 seconds. Time left uses the average speed since the speed last changed, so a short slowdown barely moves it, and appears after the first 3 seconds. Avg. speed is the average while the download ran, shown once data has arrived, and Started is when it first ran. A notice above the list says when the transfer engine isn't running, so waiting downloads aren't mistaken for stuck ones."
     },
     {
      "anchor": "selecting-and-acting",
@@ -5411,7 +5411,20 @@
          },
          {
           "type": "text",
-          "text": " a stop of 00:00 runs to midnight; a stop before the start runs past midnight. Under the switch, a line says what it does: "
+          "text": " a stop of 00:00 runs to midnight; a stop before the start runs past midnight. A stop equal to the start never opens: Settings says so, and a download waiting for it says "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Schedule never opens"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": ". Under the switch, a line says what it does: "
          },
          {
           "type": "strong",
@@ -5587,7 +5600,20 @@
         "content": [
          {
           "type": "text",
-          "text": "A time that passed while Apollo Download Manager was closed starts it as soon as it opens, within the number of downloads that run at once."
+          "text": "A time that passed while Apollo Download Manager was closed starts it as soon as it opens, within the number of downloads that run at once. Once its time has passed, the list says "
+         },
+         {
+          "type": "strong",
+          "content": [
+           {
+            "type": "text",
+            "text": "Queued"
+           }
+          ]
+         },
+         {
+          "type": "text",
+          "text": " while it waits for a free place."
          }
         ]
        }
@@ -5753,12 +5779,12 @@
     {
      "anchor": "the-schedule",
      "heading": "The schedule",
-     "text": "Use the schedule (off by default) lets the downloads you add while it's on run only between a start and a stop time (02:00 to 07:00 by default), on the days you choose. Outside those hours they wait, and the list says when they start, such as Scheduled: tomorrow 02:00. The times: a stop of 00:00 runs to midnight; a stop before the start runs past midnight. Under the switch, a line says what it does: Next: tomorrow 02:00 to 07:00, Open now, until …, or Off. Turning it on lets downloads already running carry on; turning it off lets the waiting ones start. If Apollo Download Manager was closed when the hours began, its downloads start as soon as it opens inside them; outside them, they wait for the next window."
+     "text": "Use the schedule (off by default) lets the downloads you add while it's on run only between a start and a stop time (02:00 to 07:00 by default), on the days you choose. Outside those hours they wait, and the list says when they start, such as Scheduled: tomorrow 02:00. The times: a stop of 00:00 runs to midnight; a stop before the start runs past midnight. A stop equal to the start never opens: Settings says so, and a download waiting for it says Schedule never opens. Under the switch, a line says what it does: Next: tomorrow 02:00 to 07:00, Open now, until …, or Off. Turning it on lets downloads already running carry on; turning it off lets the waiting ones start. If Apollo Download Manager was closed when the hours began, its downloads start as soon as it opens inside them; outside them, they wait for the next window."
     },
     {
      "anchor": "a-start-time-of-its-own",
      "heading": "A start time of its own",
-     "text": "Tick Start at a chosen time in the Add dialog, then choose a date and a time, or later right-click a waiting download (queued or paused) and choose Start at…. The download waits until then, even outside the schedule's hours, and the list says Starts Sat 03:00. A time that passed while Apollo Download Manager was closed starts it as soon as it opens, within the number of downloads that run at once. It starts once. Start at… then Clear the time takes the time away, so it starts as soon as it may."
+     "text": "Tick Start at a chosen time in the Add dialog, then choose a date and a time, or later right-click a waiting download (queued or paused) and choose Start at…. The download waits until then, even outside the schedule's hours, and the list says Starts Sat 03:00. A time that passed while Apollo Download Manager was closed starts it as soon as it opens, within the number of downloads that run at once. Once its time has passed, the list says Queued while it waits for a free place. It starts once. Start at… then Clear the time takes the time away, so it starts as soon as it may."
     },
     {
      "anchor": "when-the-downloads-finish",
@@ -7670,6 +7696,15 @@
      "content": [
       {
        "type": "text",
+       "text": "Two categories can list the same extension. A file with it goes to the one listed first, so the built-in categories come before yours. The window says so as you type, for example \"csv is also in Documents; Documents wins.\""
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "content": [
+      {
+       "type": "text",
        "text": ""
       },
       {
@@ -8028,7 +8063,7 @@
     {
      "anchor": "your-own-categories",
      "heading": "Your own categories",
-     "text": "New category asks for a name (up to 40 characters), a colour, an icon, the file extensions it takes (separated by spaces or commas, such as zip 7z rar), and optionally a folder to save to. A category without extensions takes only downloads you give it yourself. Deleting a category asks first. Its downloads are left without a category; no file is moved or deleted."
+     "text": "New category asks for a name (up to 40 characters), a colour, an icon, the file extensions it takes (separated by spaces or commas, such as zip 7z rar), and optionally a folder to save to. A category without extensions takes only downloads you give it yourself. Two categories can list the same extension. A file with it goes to the one listed first, so the built-in categories come before yours. The window says so as you type, for example \"csv is also in Documents; Documents wins.\" Deleting a category asks first. Its downloads are left without a category; no file is moved or deleted."
     },
     {
      "anchor": "where-a-download-goes",

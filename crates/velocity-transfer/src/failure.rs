@@ -338,19 +338,24 @@ fn curl_failure(kind: CurlFailure) -> (FailureClass, &'static str) {
         // these suggests it.
         CurlFailure::Certificate(CertificateProblem::Expired) => (
             Permanent,
-            "The website's security certificate has expired, so the connection was refused.              Its owner needs to renew it. If this is your own server, check this computer's date              and time too.",
+            "The website's security certificate has expired, so the connection was refused. \
+             Its owner needs to renew it. If this is your own server, check this computer's date \
+             and time too.",
         ),
         CurlFailure::Certificate(CertificateProblem::WrongHost) => (
             Permanent,
-            "The website's security certificate is for another website, so the connection was              refused. Check that the link's address is right.",
+            "The website's security certificate is for another website, so the connection was \
+             refused. Check that the link's address is right.",
         ),
         CurlFailure::Certificate(CertificateProblem::NotTrusted) => (
             Permanent,
-            "The website's security certificate isn't trusted on this computer, so the connection              was refused. It may be self-signed, or from an authority this computer doesn't know.",
+            "The website's security certificate isn't trusted on this computer, so the connection \
+             was refused. It may be self-signed, or from an authority this computer doesn't know.",
         ),
         CurlFailure::Certificate(CertificateProblem::Other) => (
             Permanent,
-            "The website's security certificate was refused, so the connection was closed. It may              have been revoked, or not be meant for a website.",
+            "The website's security certificate was refused, so the connection was closed. It may \
+             have been revoked, or not be meant for a website.",
         ),
         CurlFailure::TooManyRedirects => (Permanent, "The server redirected too many times."),
         CurlFailure::Refused => (
@@ -771,6 +776,8 @@ mod tests {
             for never in ["ignore", "skip", "disable", "turn off", "insecure"] {
                 assert!(!lower.contains(never), "{problem:?}: {}", e.message);
             }
+            // #601: one space between words, never a run left over from the source's line breaks.
+            assert!(!e.message.contains("  "), "{problem:?}: {}", e.message);
         }
     }
 

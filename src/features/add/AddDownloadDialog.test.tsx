@@ -308,6 +308,18 @@ describe('the Add download dialog', () => {
     expect(requests(state)).toEqual([]);
   });
 
+  it('refuses a login inside the link without showing its password (#601)', async () => {
+    const user = userEvent.setup();
+    const state = installFakeBackend();
+    renderApp();
+    const dialog = await openDialog(user);
+    await paste(user, within(dialog).getByRole('textbox', { name: 'Links' }), 'ftp://demo:s3cret@files.example/a.tar');
+    const message = await within(dialog).findByText(/user name and password in their own fields/);
+    expect(message.textContent).toContain('ftp://files.example/a.tar');
+    expect(message.textContent).not.toContain('s3cret');
+    expect(requests(state)).toEqual([]);
+  });
+
   it('adds an SFTP link with a key login', async () => {
     const user = userEvent.setup();
     const state = installFakeBackend({ chosenKey: '/home/user/.ssh/id_ed25519' });

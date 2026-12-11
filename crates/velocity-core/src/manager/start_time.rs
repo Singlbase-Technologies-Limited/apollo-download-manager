@@ -48,7 +48,7 @@ impl Manager {
     }
 
     /// Why `d` waits, and until when: its own start time, or the schedule's next window while
-    /// it waits for one. `None` unless it is queued.
+    /// it waits for one, or that the schedule never opens (#593). `None` unless it is queued.
     pub(super) fn waits_until(&self, d: &Download) -> Option<WaitsUntil> {
         if d.running || d.paused || d.record.status != DownloadStatus::Queued {
             return None;
@@ -56,16 +56,22 @@ impl Manager {
         if let Some(at) = d.start_at {
             return Some(WaitsUntil {
                 reason: WaitReason::ChosenTime,
-                at: LocalTime(at).to_string(),
+                at: Some(LocalTime(at).to_string()),
             });
         }
         if !d.scheduled || self.window_open {
             return None;
         }
-        let window = self.settings.schedule.window_from(self.local?)?;
+        let Some(window) = self.settings.schedule.window_from(self.local?) else {
+            // On, yet with no window: Settings says it never opens, and so does the download.
+            return self.settings.schedule.enabled.then_some(WaitsUntil {
+                reason: WaitReason::ScheduleNeverOpens,
+                at: None,
+            });
+        };
         Some(WaitsUntil {
             reason: WaitReason::Schedule,
-            at: LocalTime(window.opens).to_string(),
+            at: Some(LocalTime(window.opens).to_string()),
         })
     }
 }

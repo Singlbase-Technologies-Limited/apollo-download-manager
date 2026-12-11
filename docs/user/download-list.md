@@ -4,7 +4,7 @@ How to follow your downloads, act on them, and find them again later.
 
 ## The lists
 
-**The lists** in the navigation are All Downloads, Downloading, Queued, Completed, Seeding and Failed, each with its count. Choose a category below them to show only its downloads. **Search** (**Ctrl+F**) looks in the name, the link and the folder. To make room, collapse the navigation to icons with the button at its bottom; the same button, or a drag of its edge, opens it again.
+**The lists** in the navigation are All Downloads, Downloading, Queued, Completed, Seeding and Failed, each with its count. A cancelled download that is still in the list shows under All Downloads only. Choose a category below them to show only its downloads. **Search** (**Ctrl+F**) looks in the name, the link and the folder. To make room, collapse the navigation to icons with the button at its bottom; the same button, or a drag of its edge, opens it again.
 
 **Hovering a download** shows a name, folder or category that doesn't fit its column in full, and hovering its status says what the status means and what to do, such as why it failed, or that a double-click opens it. A screen reader reads the same help with the row.
 

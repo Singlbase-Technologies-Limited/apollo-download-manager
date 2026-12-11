@@ -34,6 +34,7 @@ import {
   ThemeSchema,
   TipIdSchema,
   VerificationSchema,
+  WaitsUntilSchema,
   DiagnosticReportSchema,
   HistoryPageSchema,
   HistoryQuerySchema,
@@ -54,6 +55,12 @@ const fixture = (name: string): unknown =>
   JSON.parse(readFileSync(join(__dirname, '..', 'tests', 'fixtures', 'contract', name), 'utf8'));
 
 describe('contract fixtures generated from Rust', () => {
+  it('waits until: each reason, a time for all but a schedule that never opens (#593)', () => {
+    const all = fixture('waits-until.json') as unknown[];
+    expect(all.map((w) => WaitsUntilSchema.parse(w).reason)).toEqual(['schedule', 'chosenTime', 'scheduleNeverOpens']);
+    expect(() => WaitsUntilSchema.parse({ reason: 'schedule', at: null })).toThrow();
+  });
+
   it('statuses: exactly the values the schema knows, in order', () => {
     expect(fixture('statuses.json')).toEqual(DownloadStatusSchema.options);
   });

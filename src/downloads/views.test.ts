@@ -17,7 +17,8 @@ describe('countByView', () => {
       queued: 2,
       completed: 2,
       seeding: 1,
-      failed: 2,
+      // A cancelled download is listed under All only, so Failed counts what failed (#601, PO decision).
+      failed: 1,
     });
   });
 

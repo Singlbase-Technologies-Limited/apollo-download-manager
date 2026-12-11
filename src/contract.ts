@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 /** Must equal `velocity_core::COMMAND_API_VERSION`; the app refuses to start on a mismatch. */
-export const COMMAND_API_VERSION = 46;
+export const COMMAND_API_VERSION = 47;
 
 const bytes = z.number().int().nonnegative();
 
@@ -113,6 +113,17 @@ export const TorrentActivitySchema = z.strictObject({
 });
 export type TorrentActivity = z.infer<typeof TorrentActivitySchema>;
 
+/**
+ * Why a queued download waits, and until when (#350): the schedule's next window or its own start time, a local
+ * `YYYY-MM-DDTHH:MM`; or a schedule that never opens, with no time (#593).
+ */
+export const WaitsUntilSchema = z.discriminatedUnion('reason', [
+  z.strictObject({ reason: z.literal('schedule'), at: z.string() }),
+  z.strictObject({ reason: z.literal('chosenTime'), at: z.string() }),
+  z.strictObject({ reason: z.literal('scheduleNeverOpens'), at: z.null() }),
+]);
+export type WaitsUntil = z.infer<typeof WaitsUntilSchema>;
+
 export const DownloadRecordSchema = z.strictObject({
   id: z.string().min(1),
   kind: DownloadKindSchema,
@@ -145,7 +156,7 @@ export const DownloadRecordSchema = z.strictObject({
   /** How many files a torrent has, once its metadata is known; `null` for a direct download, and before (#313). */
   fileCount: z.number().int().nonnegative().nullable(),
   /** Why a queued download waits, and until when (#350); `null` for any other. */
-  waitsUntil: z.strictObject({ reason: z.enum(['schedule', 'chosenTime']), at: z.string() }).nullable(),
+  waitsUntil: WaitsUntilSchema.nullable(),
 });
 export type DownloadRecord = z.infer<typeof DownloadRecordSchema>;
 
