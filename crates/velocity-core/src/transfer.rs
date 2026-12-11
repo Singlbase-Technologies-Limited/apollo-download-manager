@@ -67,7 +67,9 @@ use std::sync::mpsc::Receiver;
 /// gave, and a file that isn't the same one fails it instead of starting over.
 /// Version 25 (#324) added [`TransferSnapshot::announced_mirrors`]: the mirrors the file's server
 /// names in `Link: rel=duplicate` headers.
-pub const TRANSFER_CONTRACT_VERSION: u32 = 25;
+/// Version 26 (#583) added [`DirectTransfer::network_changed`]: a transfer waiting to retry after
+/// a failure for want of a network tries again at once.
+pub const TRANSFER_CONTRACT_VERSION: u32 = 26;
 
 /// What the engine learned about one server (#325): the host name and port its connections go
 /// to, lowercase and without a login, the count an earlier download settled at, and the most
@@ -758,6 +760,9 @@ pub trait DirectTransfer: Send {
     fn set_limits(&mut self, id: TransferId, limits: Limits) -> Result<(), ErrorCode>;
     /// Limits all transfers together; the allowance is shared among the active ones (#49).
     fn set_global_limits(&mut self, limits: Limits) -> Result<(), ErrorCode>;
+    /// The computer's network changed (#583): a transfer waiting to retry after a failure for
+    /// want of a network tries again at once. Waits a server asked for stay.
+    fn network_changed(&mut self) -> Result<(), ErrorCode>;
     /// Sets the limits every transfer runs within (#57): the most connections to one server, and
     /// the smallest piece. A lower cap applies to running transfers at once; a new smallest piece
     /// applies to transfers that start after it. `InvalidInput` for limits out of bounds.
@@ -844,6 +849,7 @@ pub enum TransferCommand {
     SetGlobalLimits {
         limits: Limits,
     },
+    NetworkChanged {},
     SetEngineLimits {
         limits: EngineLimits,
     },
@@ -918,6 +924,10 @@ pub fn dispatch(
         },
         TransferCommand::SetGlobalLimits { limits } => {
             engine.set_global_limits(limits)?;
+            TransferReply::Done {}
+        }
+        TransferCommand::NetworkChanged {} => {
+            engine.network_changed()?;
             TransferReply::Done {}
         }
         TransferCommand::SetEngineLimits { limits } => {
@@ -1222,6 +1232,7 @@ mod tests {
             TransferCommand::SetEngineLimits {
                 limits: EngineLimits::DEFAULT,
             },
+            TransferCommand::NetworkChanged {},
             TransferCommand::Snapshot {},
         ] {
             round_trip(&command);

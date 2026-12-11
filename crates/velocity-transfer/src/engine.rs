@@ -15,6 +15,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -99,6 +100,8 @@ struct Shared {
     libcurl: LibraryVersion,
     /// The proxy the user set (#192): read by each transfer as its worker starts.
     proxy: Mutex<Option<Proxy>>,
+    /// Counts the network changes the app reported (#583); every transfer's control shares it.
+    network: Arc<AtomicU64>,
 }
 
 #[derive(Default)]
@@ -425,6 +428,7 @@ impl InProcessEngine {
                 global: RateLimit::new(None),
                 libcurl: linked,
                 proxy: Mutex::new(None),
+                network: Arc::default(),
             }),
         })
     }
@@ -802,6 +806,11 @@ impl DirectTransfer for InProcessEngine {
         Ok(())
     }
 
+    fn network_changed(&mut self) -> Result<(), ErrorCode> {
+        self.shared.network.fetch_add(1, Ordering::AcqRel);
+        Ok(())
+    }
+
     fn set_engine_settings(&mut self, settings: EngineSettings) -> Result<(), ErrorCode> {
         settings.check()?;
         let secs = |s: u32| Duration::from_secs(u64::from(s));
@@ -917,6 +926,7 @@ fn start_worker(shared: &Arc<Shared>, id: TransferId, resume: Option<Resume>) {
         let control = Control::with_progress(progress_reporter(shared, id))
             .with_status(status_reporter(shared, id))
             .with_limits(vec![entry.limit.clone(), shared.global.clone()])
+            .with_network(Arc::clone(&shared.network))
             .with_throttled_to(throttled_to)
             .with_start_connections(start_connections)
             .with_request(RequestOptions {

@@ -7816,6 +7816,31 @@ mod network {
         assert_eq!(status(&m, &a), DownloadStatus::WaitingForNetwork);
     }
 
+    /// #583: the engine hears that the network changed, so a download waiting out a retry after
+    /// losing the network tries again at once; only when the signal was raised.
+    #[test]
+    fn the_engine_is_told_when_the_network_changes() {
+        let (mut m, control, signal) = setup();
+        m.add(DownloadKind::Http, named("a.zip"), T0).unwrap();
+        m.tick(T0 + 1, noon());
+        assert!(!control.log().contains(&"network_changed".to_owned()));
+        signal.store(true, Ordering::SeqCst);
+        m.tick(T0 + 2, noon());
+        let told = control
+            .log()
+            .iter()
+            .filter(|c| *c == "network_changed")
+            .count();
+        assert_eq!(told, 1);
+        m.tick(T0 + 3, noon());
+        let told = control
+            .log()
+            .iter()
+            .filter(|c| *c == "network_changed")
+            .count();
+        assert_eq!(told, 1, "once for each change");
+    }
+
     #[test]
     fn other_failures_stay_failed() {
         let (mut m, control, signal) = setup();
