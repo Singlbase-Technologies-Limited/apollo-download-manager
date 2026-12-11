@@ -43,6 +43,8 @@ export function HistoryView() {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  /** How many entries "Select all that match" chose, and for which search and status, until the selection changes (#600). */
+  const [allMatching, setAllMatching] = useState<{ count: number; filter: string } | null>(null);
 
   // A new search goes back to the first page once typing pauses; the same text, as when the view opens, keeps the page
   // chosen (#616).
@@ -56,7 +58,11 @@ export function HistoryView() {
     return () => { clearTimeout(t); };
   }, [search, debounced]);
 
-  const query: HistoryQuery = { search: debounced || null, status: status === ANY ? null : status, limit: PAGE, offset: page * PAGE };
+  const filter = { search: debounced || null, status: status === ANY ? null : status };
+  const query: HistoryQuery = { ...filter, limit: PAGE, offset: page * PAGE };
+  // A new search or status matches other entries, so the count no longer applies.
+  const matched = allMatching?.filter === JSON.stringify(filter) ? allMatching.count : null;
+  const setMatched = (count: number | null) => { setAllMatching(count === null ? null : { count, filter: JSON.stringify(filter) }); };
   const history = useQuery({ queryKey: ['history', query], queryFn: () => api.history(query), placeholderData: keepPreviousData, retry: false });
   const refresh = () => qc.invalidateQueries({ queryKey: ['history'] });
 
@@ -65,6 +71,7 @@ export function HistoryView() {
     try {
       toast.success(await fn());
       setSelected(new Set());
+      setMatched(null);
       void refresh();
     } catch (e) {
       toast.error(toApiError(e).message);
@@ -72,12 +79,33 @@ export function HistoryView() {
       setBusy(false);
     }
   };
-  const remove = () =>
-    send(async () => {
-      const ids = [...selected];
+  // It asks first, saying how many leave and that files stay (#600, PO decision).
+  const remove = async () => {
+    const ids = [...selected];
+    const ok = await confirmAction({
+      title: `Remove ${entries(ids.length)} from the history?`,
+      description: 'Downloads still in the list stay there. Downloaded files are not deleted.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    });
+    if (!ok) return;
+    await send(async () => {
       await api.deleteHistoryEntries(ids);
       return `Removed ${entries(ids.length)} from the history. Files on disk were not touched.`;
     });
+  };
+  const selectAllMatching = async () => {
+    setBusy(true);
+    try {
+      const ids = await api.historyIds({ ...filter, limit: null, offset: null });
+      setSelected(new Set(ids));
+      setMatched(ids.length);
+    } catch (e) {
+      toast.error(toApiError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const clearAll = async () => {
     const ok = await confirmAction({
       title: 'Clear the history?',
@@ -93,6 +121,7 @@ export function HistoryView() {
   const allSelected = shown.length > 0 && shown.every((e) => selected.has(e.id));
   const someSelected = shown.some((e) => selected.has(e.id));
   const toggle = (id: string) => {
+    setMatched(null);
     setSelected((s) => {
       const n = new Set(s);
       if (n.has(id)) n.delete(id);
@@ -129,6 +158,22 @@ export function HistoryView() {
         </Button>
       </div>
 
+      {matched !== null ? (
+        <div role="status" className="flex h-9 shrink-0 items-center gap-2 border-b border-border bg-accent-soft px-4 text-xs">
+          {matched >= total ? `All ${String(matched)} entries that match are selected.` : `The first ${String(matched)} entries that match are selected; that is as many as can be removed at once.`}
+          <Button size="sm" variant="ghost" onClick={() => { setMatched(null); setSelected(new Set()); }}>
+            Clear the selection
+          </Button>
+        </div>
+      ) : allSelected && total > shown.length ? (
+        <div role="status" className="flex h-9 shrink-0 items-center gap-2 border-b border-border bg-accent-soft px-4 text-xs">
+          {`${entries(shown.length)} on this page are selected.`}
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void selectAllMatching()}>
+            {`Select all ${String(total)} that match`}
+          </Button>
+        </div>
+      ) : null}
+
       <div className="min-h-0 flex-1 overflow-auto bg-surface">
         {history.isPending ? (
           <div className="flex h-full items-center justify-center gap-2 text-fg-muted">
@@ -147,7 +192,7 @@ export function HistoryView() {
             <thead className="sticky top-0 bg-surface-2 text-left text-[11px] font-medium uppercase tracking-wide text-fg-subtle">
               <tr className="h-[30px]">
                 <th className="w-10 px-4">
-                  <SelectBox checked={allSelected ? true : someSelected ? 'mixed' : false} label="Select every entry shown" onChange={() => { setSelected(allSelected ? new Set() : new Set(shown.map((e) => e.id))); }} />
+                  <SelectBox checked={allSelected ? true : someSelected ? 'mixed' : false} label="Select every entry shown" onChange={() => { setMatched(null); setSelected(allSelected ? new Set() : new Set(shown.map((e) => e.id))); }} />
                 </th>
                 <th className="px-2">Name</th>
                 <th className="w-24 px-2 text-right">Size</th>

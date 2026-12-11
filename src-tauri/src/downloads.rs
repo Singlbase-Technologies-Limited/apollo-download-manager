@@ -461,6 +461,15 @@ pub async fn get_history(
     on_manager(&downloads, move |m| m.history(&query)).await?
 }
 
+/// The ids of every history entry `query` matches, whatever its page; at most 10,000 (#600).
+#[tauri::command]
+pub async fn history_ids(
+    downloads: State<'_, Downloads>,
+    query: HistoryQuery,
+) -> Result<Vec<String>, ErrorCode> {
+    on_manager(&downloads, move |m| m.history_ids(&query)).await?
+}
+
 /// Clears the history; returns how many entries left it. Files are never touched (#32).
 #[tauri::command]
 pub async fn clear_history(downloads: State<'_, Downloads>) -> Result<usize, ErrorCode> {

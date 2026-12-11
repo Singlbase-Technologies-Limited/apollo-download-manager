@@ -182,6 +182,8 @@ export const api = {
   /** How many entries left the history. */
   clearHistory: () => call('clear_history', undefined, z.number().int().nonnegative()),
   deleteHistoryEntries: (ids: string[]) => call('delete_history_entries', { ids }, nothing),
+  /** The ids of every entry the query matches, whatever its page; at most 10,000 (#600). */
+  historyIds: (query: HistoryQuery) => call('history_ids', { query }, z.array(z.string())),
   storageSettings: () => call('get_storage_settings', undefined, StorageSettingsSchema),
   setStorageSettings: (settings: StorageSettings) => call('set_storage_settings', { settings }, StorageSettingsSchema),
   // The details panel's (#61).

@@ -102,7 +102,8 @@ use serde::Serialize;
 /// Version 44 (#540) added `stopped` in the Add result's `conflict`: a failed or paused download a
 /// fresh link can continue.
 /// Version 46 (#593) added the wait reason `scheduleNeverOpens`, whose `waitsUntil.at` is `null`.
-pub const COMMAND_API_VERSION: u32 = 46;
+/// Version 47 (#600) added `history_ids`: every history entry a query matches, whatever its page.
+pub const COMMAND_API_VERSION: u32 = 47;
 
 /// Name, version and contract version of the running application.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

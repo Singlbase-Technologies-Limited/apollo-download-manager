@@ -62,5 +62,6 @@ Open it by double-clicking a download that isn't finished, pressing **Enter**, t
 
 - **Search** it, and **filter** it by completed, failed or cancelled.
 - **Again** opens the Add dialog with the entry's link.
-- **Remove selected** and **Clear history** (which asks first) forget entries only. Files on disk are never touched, and a download still in the list stays there.
+- **Select every entry shown** selects the page's 100; when more match, **Select all … that match** selects them all, up to 10,000 at once.
+- **Remove selected** and **Clear history** ask first, and forget entries only. Files on disk are never touched, and a download still in the list stays there.
 - **How long entries are kept** is in Settings, History and storage: 90 days and 10,000 entries by default; 0 days keeps them forever.
