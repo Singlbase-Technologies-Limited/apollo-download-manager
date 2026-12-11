@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 /** Must equal `velocity_core::COMMAND_API_VERSION`; the app refuses to start on a mismatch. */
-export const COMMAND_API_VERSION = 48;
+export const COMMAND_API_VERSION = 49;
 
 const bytes = z.number().int().nonnegative();
 
@@ -129,6 +129,22 @@ export const WaitsUntilSchema = z.discriminatedUnion('reason', [
 ]);
 export type WaitsUntil = z.infer<typeof WaitsUntilSchema>;
 
+/**
+ * How one source of a download with mirrors served it, by host (#564): `unproven` isn't proven to be the same file,
+ * `dropped` was left out for `reason`.
+ */
+export const SourceUseSchema = z.strictObject({
+  host: z.string(),
+  /** The link the download was added with. */
+  lead: z.boolean(),
+  /** Reached over `http` or `ftp`, without encryption. */
+  unencrypted: z.boolean(),
+  state: z.enum(['used', 'unproven', 'dropped']),
+  reason: z.string().nullable(),
+  bytes,
+});
+export type SourceUse = z.infer<typeof SourceUseSchema>;
+
 export const DownloadRecordSchema = z.strictObject({
   id: z.string().min(1),
   kind: DownloadKindSchema,
@@ -162,6 +178,8 @@ export const DownloadRecordSchema = z.strictObject({
   fileCount: z.number().int().nonnegative().nullable(),
   /** Why a queued download waits, and until when (#350); `null` for any other. */
   waitsUntil: WaitsUntilSchema.nullable(),
+  /** By host, how each source of a download with mirrors served it (#564); empty for one source. Kept once it ends. */
+  sources: z.array(SourceUseSchema),
 });
 export type DownloadRecord = z.infer<typeof DownloadRecordSchema>;
 

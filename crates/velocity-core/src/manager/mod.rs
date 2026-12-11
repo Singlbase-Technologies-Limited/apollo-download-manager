@@ -446,6 +446,7 @@ impl Manager {
                 torrent: None,
                 file_count: None,
                 waits_until: None,
+                sources: Vec::new(),
             },
             job: Job::Direct(Box::new(DirectJob::new(spec, None))),
             running: false,
@@ -1259,6 +1260,11 @@ impl Manager {
                     (snapshot.announced_mirrors.is_empty(), download.direct_mut())
                 {
                     job.announced_mirrors = snapshot.announced_mirrors;
+                }
+                // Which sources served it, kept once it finished (#564); a run with one source
+                // says nothing, so what an earlier run said stays.
+                if !snapshot.sources.is_empty() {
+                    download.record.sources = snapshot.sources;
                 }
                 let record = &mut download.record;
                 if record.status == DownloadStatus::Completed && record.completed_at_ms.is_none() {

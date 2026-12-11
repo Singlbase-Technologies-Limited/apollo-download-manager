@@ -26,7 +26,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use velocity_core::domain::{DownloadStatus, FailureClass, TransferError, Verification};
+use velocity_core::domain::{DownloadStatus, FailureClass, SourceUse, TransferError, Verification};
 use velocity_core::naming::{
     file_name_from_content_disposition, file_name_from_url, free_file_name, with_extension_for,
     FALLBACK_FILE_NAME, PART_FILE_SUFFIX,
@@ -74,6 +74,9 @@ const PIECE_REFETCHES: u32 = 2;
 /// A wait a throttling server asked for that is at most this long isn't shown as Retrying
 /// (#247, PO decision).
 const QUIET_THROTTLE: Duration = Duration::from_secs(30);
+/// The longest a download with mirrors goes without saying how its sources served it (#564): the
+/// details panel's figures are this old at most.
+const SOURCES_EVERY: Duration = Duration::from_secs(1);
 
 /// Called with the bytes written so far and the total, once known.
 type ProgressFn = Box<dyn Fn(u64, Option<u64>) + Send + Sync>;
@@ -93,6 +96,8 @@ type StartOverFn = Box<dyn Fn(&str) + Send + Sync>;
 type AnnouncedFn = Box<dyn Fn(&[String]) + Send + Sync>;
 /// Called with each note for the app's log (#604).
 type NoteFn = Box<dyn Fn(TransferNote) + Send + Sync>;
+/// Called with how each source of a download with mirrors served it (#564).
+type SourcesFn = Box<dyn Fn(Vec<SourceUse>) + Send + Sync>;
 
 /// Why a download dropped the bytes it had and started again, as the user is told (#257).
 /// Why a new link the user gave was refused (#466): it points to another file than the one
@@ -174,6 +179,9 @@ pub struct Control {
     started_over: Option<StartOverFn>,
     announced: Option<AnnouncedFn>,
     notes: Option<NoteFn>,
+    sources: Option<SourcesFn>,
+    /// When the sources were last reported, so a fast download doesn't report them on every event.
+    sources_at: Mutex<Option<Instant>>,
     /// The host of the download's link, which its notes name (#604).
     host: OnceLock<String>,
     /// The end of the quiet wait last noted, so a wait reported again isn't noted twice.
@@ -343,6 +351,16 @@ impl Control {
     /// app's log (#604).
     pub fn with_notes(mut self, note: impl Fn(TransferNote) + Send + Sync + 'static) -> Self {
         self.notes = Some(Box::new(note));
+        self
+    }
+
+    /// `sources` is called with how each source of a download with mirrors served it, at most
+    /// every [`SOURCES_EVERY`], when one joins or is dropped, and when its ranges end (#564).
+    pub fn with_sources(
+        mut self,
+        sources: impl Fn(Vec<SourceUse>) + Send + Sync + 'static,
+    ) -> Self {
+        self.sources = Some(Box::new(sources));
         self
     }
 
@@ -2206,18 +2224,33 @@ fn fetch_ranges(
     control: &Control,
 ) -> Result<(u32, u32, Mode), DownloadError> {
     let fetched = fetch_ranges_from(lp, sources, lead, total, options, part, ck, control);
-    note_sources(sources, control);
+    if sources.len() > 1 {
+        note_sources(sources, control, true);
+    }
     fetched
 }
 
-/// Notes the mirrors that joined the download or were dropped since the last call (#604).
-fn note_sources(sources: &mut Sources, control: &Control) {
-    for (id, news) in sources.news() {
+/// Notes the mirrors that joined the download or were dropped since the last call (#604), and
+/// reports how each source served it (#564): when one joined or was dropped, when `now` asks, and
+/// otherwise at most every [`SOURCES_EVERY`].
+fn note_sources(sources: &mut Sources, control: &Control, now: bool) {
+    let news = sources.news();
+    let changed = !news.is_empty();
+    for (id, news) in news {
         let host = host_of(sources.url(id));
         control.note(match news {
             SourceNews::Joined => TransferNote::MirrorJoined { host },
             SourceNews::Dropped(message) => TransferNote::MirrorDropped { host, message },
         });
+    }
+    let Some(report) = &control.sources else {
+        return;
+    };
+    let mut at = control.sources_at.lock().expect("the sources lock");
+    if now || changed || at.is_none_or(|t| t.elapsed() >= SOURCES_EVERY) {
+        *at = Some(Instant::now());
+        drop(at);
+        report(sources.uses());
     }
 }
 
@@ -2300,7 +2333,7 @@ fn fetch_ranges_from(
     let mut rtt: Option<Duration> = None;
     loop {
         if multi {
-            note_sources(sources, control);
+            note_sources(sources, control, false);
         }
         let now = Instant::now();
         waiting.retain(|(until, _)| *until > now);

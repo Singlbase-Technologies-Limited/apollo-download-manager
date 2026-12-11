@@ -367,6 +367,41 @@ pub struct DownloadRecord {
     /// Why a queued download waits, and until when (#350): its own start time, or the schedule's
     /// next window. Worked out for each snapshot, never saved. `None` for any other download.
     pub waits_until: Option<WaitsUntil>,
+    /// For a download with mirrors, each source and how it served it (#564), as the engine last
+    /// reported; saved, so a finished download still says. Empty for one source.
+    #[serde(default)]
+    pub sources: Vec<SourceUse>,
+}
+
+/// How one source of a download with mirrors served it (#564).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SourceUseState {
+    /// It may serve parts of the file, and `bytes` says how much it did.
+    Used,
+    /// It answered, but nothing proves it serves the same file, as its file tag differs or is
+    /// missing: it is used only if every other source fails (PO decision on #564: explained, not
+    /// changed).
+    Unproven,
+    /// It was ruled out for the download; `reason` says why.
+    Dropped,
+}
+
+/// One source of a download with mirrors (#564): its host and port only, never its path, query
+/// or login (#251).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SourceUse {
+    pub host: String,
+    /// The download's own link, not a mirror.
+    pub lead: bool,
+    /// Its link isn't encrypted (`http`, `ftp`).
+    pub unencrypted: bool,
+    pub state: SourceUseState,
+    /// Why it was dropped, as the engine said; `None` otherwise.
+    pub reason: Option<String>,
+    /// The bytes it sent that are in the file.
+    pub bytes: u64,
 }
 
 /// Until when a queued download waits, and why (#350).
@@ -793,6 +828,24 @@ impl DownloadRecord {
             torrent: None,
             file_count: None,
             waits_until: None,
+            sources: vec![
+                SourceUse {
+                    host: "example.com".to_owned(),
+                    lead: true,
+                    unencrypted: false,
+                    state: SourceUseState::Used,
+                    reason: None,
+                    bytes: 1_048_576,
+                },
+                SourceUse {
+                    host: "mirror.example.org".to_owned(),
+                    lead: false,
+                    unencrypted: true,
+                    state: SourceUseState::Dropped,
+                    reason: Some("It sent a different file.".to_owned()),
+                    bytes: 0,
+                },
+            ],
         }
     }
 }

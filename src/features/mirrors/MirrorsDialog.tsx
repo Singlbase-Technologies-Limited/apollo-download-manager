@@ -63,7 +63,12 @@ function MirrorsForm({ id, onClose }: { id: string; onClose: () => void }) {
     >
       {mirrors === null && error === null ? <p className="text-xs text-fg-muted">Loading…</p> : null}
       {mirrors !== null && !changeable ? (
-        <p role="status" className="mb-2 text-xs text-fg-muted">Pause the download to change its mirrors; it continues from where it stopped.</p>
+        <p role="status" className="mb-2 text-xs text-fg-muted">
+          {download?.status === 'completed'
+            ? // Kept to look at after it ends (#564); which of them served it is in the details.
+              'It has completed: these are the mirrors it used. The details show how much each one sent.'
+            : 'Pause the download to change its mirrors; it continues from where it stopped.'}
+        </p>
       ) : null}
       {mirrors !== null && download ? (
         <>

@@ -47,6 +47,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0009_start_at.sql"),
     include_str!("../../migrations/0010_host_memory.sql"),
     include_str!("../../migrations/0011_start_at_clock.sql"),
+    include_str!("../../migrations/0012_download_sources.sql"),
 ];
 
 /// The schema version this build writes.
@@ -388,8 +389,8 @@ mod tests {
     #[test]
     fn the_migrations_are_valid() {
         let db = Database::open_in_memory().expect("every migration applies");
-        assert_eq!(db.schema_version(), Ok(11));
-        assert_eq!(latest_schema_version(), 11);
+        assert_eq!(db.schema_version(), Ok(12));
+        assert_eq!(latest_schema_version(), 12);
     }
 
     #[test]
@@ -726,7 +727,7 @@ mod tests {
                 .unwrap();
         }
         let db = Database::open(&dir.db()).expect("upgrades");
-        assert_eq!(db.schema_version(), Ok(11));
+        assert_eq!(db.schema_version(), Ok(latest_schema_version()));
         let queue = db.queue().unwrap();
         assert_eq!(queue[0].start_at.as_deref(), Some("2026-10-24T03:00"));
         assert_eq!(queue[0].start_at_utc_offset, None, "saved before #606");
@@ -748,6 +749,46 @@ mod tests {
             .unwrap();
         assert_eq!(offset, None);
         assert!(dir.names().iter().any(|n| n.contains(".bak-v10-")));
+    }
+
+    /// #564: migration 0012, from schema 11 with a download in it, keeps the download, which gains
+    /// no sources; the sources a download reports are saved and read back.
+    #[test]
+    fn schema_11_is_upgraded_with_its_downloads_and_keeps_their_sources_from_then_on() {
+        use crate::domain::{SourceUse, SourceUseState};
+        let dir = Dir::new("v11-to-v12");
+        {
+            let db = open_with(&dir.db(), &MIGRATIONS[..11]).unwrap();
+            assert_eq!(db.schema_version(), Ok(11));
+            db.insert_download(&sample("d-0001")).unwrap();
+        }
+        let db = Database::open(&dir.db()).expect("upgrades");
+        assert_eq!(db.schema_version(), Ok(latest_schema_version()));
+        let stored = &db.downloads().unwrap()[0];
+        assert!(stored.sources.is_empty(), "saved before #564");
+        let mut record = DownloadRecord::sample();
+        record.id = "d-0001".to_owned();
+        record.sources = vec![
+            SourceUse {
+                host: "example.com".to_owned(),
+                lead: true,
+                unencrypted: false,
+                state: SourceUseState::Used,
+                reason: None,
+                bytes: 3_000_000,
+            },
+            SourceUse {
+                host: "mirror.example.org:8080".to_owned(),
+                lead: false,
+                unencrypted: true,
+                state: SourceUseState::Dropped,
+                reason: Some("This mirror refused the request (HTTP 403)".to_owned()),
+                bytes: 0,
+            },
+        ];
+        db.update_download(&record, &Activity::default()).unwrap();
+        assert_eq!(db.downloads().unwrap()[0].sources, record.sources);
+        assert!(dir.names().iter().any(|n| n.contains(".bak-v11-")));
     }
 
     /// #325: migration 0010, from schema 9 with a download in it, keeps the download and gains an

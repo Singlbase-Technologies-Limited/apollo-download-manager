@@ -6,16 +6,16 @@ import { ProgressBar } from '../../components/ProgressBar';
 import { ConnectionLine } from '../../ConnectionLine';
 import { PANEL } from '../../layout/panel';
 import { cn } from '../../lib/cn';
-import type { Verification } from '../../contract';
+import type { SourceUse, Verification } from '../../contract';
 import { averageSpeedOf, displayName, etaSeconds, nextTry, percentOf, RUNNING, STATUS_TONE, statusLabel } from '../../downloads/list';
-import { formatDuration, formatPercent, formatShortDate, formatSpeed, formatTransferred } from '../../lib/format';
+import { formatBytes, formatDuration, formatPercent, formatShortDate, formatSpeed, formatTransferred } from '../../lib/format';
 import { shortenPath, shortenUrl } from '../../lib/shorten';
 import { useDownloadsStore } from '../../stores/downloads';
 import { TorrentSection } from '../torrents/TorrentSection';
 import { EditDownloadDialog } from './EditDownloadDialog';
 import { DetailsFooter } from './DetailsFooter';
 import { CopyableValue } from './CopyableValue';
-import { DetailsGroup, Row } from './detailsParts';
+import { DetailsGroup, Row, SECTION_HEADING } from './detailsParts';
 import { ErrorNotice } from './ErrorNotice';
 import type { DownloadActions } from './useDownloadActions';
 
@@ -137,6 +137,8 @@ export function DetailsPanel({ id, hidden, actions, busy, needsLogin, now, onClo
             <Row label="File">{d.fileName ?? 'Named by the server once it answers'}</Row>
           </DetailsGroup>
 
+          {d.sources.length > 1 ? <SourcesGroup sources={d.sources} /> : null}
+
           {/* Only the moments it has reached (#349): no "—" for a start that hasn't happened. */}
           <DetailsGroup title="Timeline">
             <Row label="Added">{formatShortDate(d.createdAtMs)}</Row>
@@ -149,5 +151,33 @@ export function DetailsPanel({ id, hidden, actions, busy, needsLogin, now, onClo
       <DetailsFooter d={d} actions={actions} busy={busy} onEdit={() => { setEditing(true); }} />
       {editing ? <EditDownloadDialog key={d.id} download={d} actions={actions} onClose={() => { setEditing(false); }} /> : null}
     </aside>
+  );
+}
+
+/** What one source did for the download, in plain words (#564). */
+function sourceLine(source: SourceUse): string {
+  const said = [source.lead ? 'Your link' : null, source.unencrypted ? 'Not encrypted' : null];
+  if (source.state === 'unproven') said.push('Not used: it isn’t proven to be the same file');
+  else if (source.state === 'dropped') said.push(`Left out: ${source.reason ?? 'it stopped answering as it should'}`);
+  if (source.state === 'used' || source.bytes > 0) said.push(formatBytes(source.bytes));
+  return said.filter((x) => x !== null).join(' · ');
+}
+
+/** By host, how each source of a download with mirrors served it; kept once it ends (#564). */
+function SourcesGroup({ sources }: { sources: SourceUse[] }) {
+  return (
+    <section className="border-t border-border px-4 py-3" aria-label="Sources">
+      <h3 className={SECTION_HEADING}>Sources</h3>
+      <ul className="mt-1.5 space-y-1.5">
+        {sources.map((source) => (
+          <li key={source.host}>
+            <div className="text-xs">
+              <span className="break-all text-fg">{source.host}</span>
+              <p className="text-fg-subtle">{sourceLine(source)}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

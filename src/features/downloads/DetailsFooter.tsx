@@ -4,7 +4,7 @@ import { Button } from '../../components/Button';
 import { DropdownMenu, type MenuSpec } from '../../components/Menu';
 import { Tooltip } from '../../components/Tooltip';
 import type { DownloadRecord } from '../../contract';
-import { actionsFor, canHaveMirrors, canOpenFile, canUseNewLink, FINISHED } from '../../downloads/list';
+import { actionsFor, canSeeMirrors, canOpenFile, canUseNewLink, FINISHED } from '../../downloads/list';
 import { useSwarm } from '../../lib/queries';
 import { useUiStore } from '../../stores/ui';
 import type { DownloadActions } from './useDownloadActions';
@@ -50,7 +50,7 @@ export function DetailsFooter({ d, actions, busy, onEdit }: { d: DownloadRecord;
     // A fresh link for the same file (#466).
     ...(canUseNewLink(d) ? [{ label: 'Use a new link…', icon: <Link2 />, disabled: busy, onSelect: () => { openNewLink(d.id); } }] : []),
     // Other servers for the same file (#324).
-    ...(canHaveMirrors(d) ? [{ label: 'Mirrors…', icon: <Server />, disabled: busy, onSelect: () => { openMirrors(d.id); } }] : []),
+    ...(canSeeMirrors(d) ? [{ label: 'Mirrors…', icon: <Server />, disabled: busy, onSelect: () => { openMirrors(d.id); } }] : []),
     ...(main?.label !== 'Pause' && can.pause && !can.stopSeeding ? [{ label: 'Pause', icon: <Pause />, disabled: busy, onSelect: () => void actions.pause([d.id]) }] : []),
     ...(can.stopSeeding ? [{ label: queued ? 'Leave seeding queue' : 'Stop seeding', icon: <UploadCloud />, disabled: busy, onSelect: () => void actions.stopSeeding([d.id]) }] : []),
     ...(live && trackers.isSuccess && d.status !== 'paused' ? [{ label: 'Re-announce', icon: <Radio />, disabled: busy, onSelect: () => void actions.reannounce(d.id) }] : []),

@@ -76,6 +76,8 @@ A mirror is another server with the same file. With mirrors, a download can take
 
 - **Find mirrors,** under **Advanced options** in the Add dialog for one link, or **Mirrors…** in a download's right-click menu or the details panel's menu, reads the official mirror list of the link's project. It works for links on Ubuntu, Debian, Fedora, Apache, Arch Linux, Linux Mint, openSUSE and GNU servers. Nothing is fetched until you click.
 - **Mirrors the server names** are offered too, once the download has started.
-- **Tick up to 8,** or paste a mirror's link and choose **Add**. Each shows where it came from and, when the list says, its country.
+- **Tick up to 8,** or paste a mirror's link and choose **Add**. Each shows where it came from and, when the list says, its country. Mirrors in your own country, as your computer's region setting names it, come first.
+- **"Not encrypted"** marks a mirror that sends its part over plain `http` or `ftp`, for a link that uses `https`. You can still use it; the download checks it serves the same file either way.
 - **A mirror is used only if it serves exactly the same file;** one that doesn't is left out, and the download goes on from the others. Your login and custom headers are never sent to a mirror on another server.
-- **Changing a download's mirrors:** pause it first. It then continues from where it stopped, with the mirrors you chose.
+- **Changing a download's mirrors:** pause it first. It then continues from where it stopped, with the mirrors you chose. A completed download's mirrors can still be looked at, not changed.
+- **Which mirrors served it:** the details panel's **Sources** section lists each server by name, with how much it sent. "Not used: it isn't proven to be the same file" means the mirror couldn't show it has the very same file, so the download didn't take any of it; "Left out" says why a mirror was dropped. The list stays after the download completes.

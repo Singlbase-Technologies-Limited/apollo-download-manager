@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{from_sql_int, to_sql_int, Database, DatabaseError};
 use crate::domain::{
-    DownloadKind, DownloadRecord, DownloadStatus, ErrorCode, TransferError, Verification,
+    DownloadKind, DownloadRecord, DownloadStatus, ErrorCode, SourceUse, TransferError, Verification,
 };
 use crate::transfer::{
     Checkpoint, Checksum, PieceHashes, Resume, TransferSpec, Trust, CHECKPOINT_FORMAT,
@@ -201,6 +201,9 @@ pub struct StoredDownload {
     pub uploaded_bytes: u64,
     /// When it started, and how long and how much it ran (#59); schema 7.
     pub activity: Activity,
+    /// For a download with mirrors, each source and how it served it (#564); schema 12. Shown
+    /// only, never acted on, so one this build can't read is left out.
+    pub sources: Vec<SourceUse>,
 }
 
 /// When a download started and how long and how much it ran (#59): what its "Started" and
@@ -278,7 +281,7 @@ pub fn without_login(url: &str) -> (String, bool) {
 const INSERT_COLUMNS: &str = "id, engine, kind, status, source_url, directory, file_name,     category_id, total_bytes, completed_bytes, options_json, has_sensitive_options, created_at_ms,     completed_at_ms, in_list, in_history";
 
 /// The columns a record is read back with.
-const COLUMNS: &str = "id, engine, kind, status, source_url, directory, file_name, category_id,     total_bytes, completed_bytes, options_json, has_sensitive_options, created_at_ms,     completed_at_ms, in_list, in_history, error_json, verification, info_hash, info_hash_v2,     uploaded_bytes, started_at_ms, active_ms, transferred_bytes";
+const COLUMNS: &str = "id, engine, kind, status, source_url, directory, file_name, category_id,     total_bytes, completed_bytes, options_json, has_sensitive_options, created_at_ms,     completed_at_ms, in_list, in_history, error_json, verification, info_hash, info_hash_v2,     uploaded_bytes, started_at_ms, active_ms, transferred_bytes, sources_json";
 
 impl Database {
     /// Adds a download. Its options are checked, and its URL loses any login.
@@ -302,8 +305,13 @@ impl Database {
             .transpose()
             .map_err(|e| DatabaseError::new(ErrorCode::Internal, e.to_string()))?;
         let verification = record.verification.as_ref().map(wire_name).transpose()?;
+        // A download with one source has none to say (#564).
+        let sources = (!record.sources.is_empty())
+            .then(|| serde_json::to_string(&record.sources))
+            .transpose()
+            .map_err(|e| DatabaseError::new(ErrorCode::Internal, e.to_string()))?;
         let changed = self.conn().execute(
-            "UPDATE downloads SET status = ?2, file_name = ?3, total_bytes = ?4,              completed_bytes = ?5, error_json = ?6, verification = ?7, completed_at_ms = ?8,              category_id = ?9, started_at_ms = ?10, active_ms = ?11, transferred_bytes = ?12,              directory = ?13 WHERE id = ?1",
+            "UPDATE downloads SET status = ?2, file_name = ?3, total_bytes = ?4,              completed_bytes = ?5, error_json = ?6, verification = ?7, completed_at_ms = ?8,              category_id = ?9, started_at_ms = ?10, active_ms = ?11, transferred_bytes = ?12,              directory = ?13, sources_json = ?14 WHERE id = ?1",
             rusqlite::params![
                 record.id,
                 wire_name(&record.status)?,
@@ -318,6 +326,7 @@ impl Database {
                 to_sql_int(activity.active_ms)?,
                 to_sql_int(activity.transferred_bytes)?,
                 record.directory,
+                sources,
             ],
         )?;
         if changed != 1 {
@@ -456,6 +465,7 @@ impl Database {
                 started_at_ms: r.get(21)?,
                 active_ms: r.get(22)?,
                 transferred_bytes: r.get(23)?,
+                sources: r.get(24)?,
             })
         })?;
         let mut out = Vec::new();
@@ -538,6 +548,7 @@ struct Row {
     started_at_ms: Option<i64>,
     active_ms: i64,
     transferred_bytes: i64,
+    sources: Option<String>,
 }
 
 impl Row {
@@ -575,6 +586,10 @@ impl Row {
                 active_ms: from_sql_int(self.active_ms)?,
                 transferred_bytes: from_sql_int(self.transferred_bytes)?,
             },
+            sources: self
+                .sources
+                .and_then(|raw| serde_json::from_str(&raw).ok())
+                .unwrap_or_default(),
         })
     }
 }

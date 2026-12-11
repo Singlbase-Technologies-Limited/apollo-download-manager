@@ -174,6 +174,8 @@ export const canOpenFile = (d: DownloadRecord) => d.status === 'completed' || d.
 export const canUseNewLink = (d: DownloadRecord) => d.kind !== 'torrent' && d.kind !== 'magnet' && (d.status === 'failed' || d.status === 'paused');
 /** A direct download's mirrors can be looked at until it completes (#324); they change while it isn't running. */
 export const canHaveMirrors = (d: DownloadRecord) => d.kind !== 'torrent' && d.kind !== 'magnet' && d.status !== 'completed' && d.status !== 'removed';
+/** A completed one's mirrors can still be looked at, without changing them (#564). */
+export const canSeeMirrors = (d: DownloadRecord) => canHaveMirrors(d) || (d.kind !== 'torrent' && d.kind !== 'magnet' && d.status === 'completed');
 
 const NONE: ActionAvailability = { pause: false, resume: false, cancel: false, retry: false, move: false, remove: false, deleteFiles: false, stopSeeding: false };
 

@@ -32,6 +32,7 @@ pub mod power;
 pub mod proxy;
 pub mod queue;
 pub mod redact;
+pub mod region;
 pub mod request;
 pub mod secret;
 pub mod seeding;
@@ -106,7 +107,9 @@ use serde::Serialize;
 /// Version 47 (#600) added `history_ids`: every history entry a query matches, whatever its page.
 /// Version 48 (#606) added `clockMoved` in `waitsUntil`: a chosen time set while the computer's
 /// clock was in another time zone.
-pub const COMMAND_API_VERSION: u32 = 48;
+/// Version 49 (#564) added `sources` in `DownloadRecord`: by host, how each source of a download
+/// with mirrors served it.
+pub const COMMAND_API_VERSION: u32 = 49;
 
 /// Name, version and contract version of the running application.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

@@ -34,9 +34,9 @@ sha2.workspace = true
 
 # Registering the native host with Windows browsers, in HKEY_CURRENT_USER (PO decision on #65:
 # windows-sys rather than winreg), and watching the network (#318: the IP Helper API's address
-# changes, PO decision 2026-11-05).
+# changes, PO decision 2026-11-05), and the user's region for mirrors (#564: a feature only).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { workspace = true, features = ["Win32_System_Registry", "Win32_Security", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_Power", "Win32_System_Threading", "Win32_System_Shutdown", "Win32_System_SystemServices", "Win32_System_Time"] }
+windows-sys = { workspace = true, features = ["Win32_System_Registry", "Win32_Security", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_Power", "Win32_System_Threading", "Win32_System_Shutdown", "Win32_System_SystemServices", "Win32_System_Time", "Win32_Globalization"] }
 
 # Watching the network on Linux (#318): a netlink route socket. The workspace's libc, which the
 # engine already uses (PO-approved on #43).

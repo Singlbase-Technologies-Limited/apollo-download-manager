@@ -71,7 +71,9 @@ use std::sync::mpsc::Receiver;
 /// a failure for want of a network tries again at once.
 /// Version 27 (#604) added [`TransferEvent::Noted`] and [`TransferNote`]: what a transfer went
 /// through that its status doesn't show, for the app's log.
-pub const TRANSFER_CONTRACT_VERSION: u32 = 27;
+/// Version 28 (#564) added [`TransferSnapshot::sources`]: each source of a transfer with mirrors
+/// and how it served it.
+pub const TRANSFER_CONTRACT_VERSION: u32 = 28;
 
 /// What the engine learned about one server (#325): the host name and port its connections go
 /// to, lowercase and without a login, the count an earlier download settled at, and the most
@@ -654,6 +656,9 @@ pub struct TransferSnapshot {
     /// app offers them; the engine never uses one by itself.
     #[serde(default)]
     pub announced_mirrors: Vec<String>,
+    /// For a transfer with mirrors, each source and how it served it (#564); empty for one.
+    #[serde(default)]
+    pub sources: Vec<crate::domain::SourceUse>,
 }
 
 impl TransferSnapshot {
@@ -692,6 +697,7 @@ impl TransferSnapshot {
             retry_at_ms: None,
             started_over: None,
             announced_mirrors: Vec::new(),
+            sources: Vec::new(),
         }
     }
 }
@@ -1194,6 +1200,7 @@ mod tests {
                 "The file on the server changed, so the download started again.".to_owned(),
             ),
             announced_mirrors: vec!["https://m.example.net/a.iso".into()],
+            sources: Vec::new(),
         }
     }
 

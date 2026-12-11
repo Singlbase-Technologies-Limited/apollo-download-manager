@@ -363,6 +363,43 @@ describe('the details footer', () => {
     // Closed, so the dialog doesn't stay open for the next test (the UI store outlives a render).
     await user.click(within(running).getByRole('button', { name: 'Cancel' }));
   });
+
+  it('marks a mirror without encryption for a download over https (#564)', async () => {
+    const user = userEvent.setup();
+    state.mirrors.c = {
+      chosen: ['ftp://m5.example.org/broken.iso'],
+      announced: [
+        { url: 'http://m3.example.org/broken.iso', source: { kind: 'announced' }, country: null },
+        { url: 'https://m4.example.org/broken.iso', source: { kind: 'announced' }, country: null },
+      ],
+      official: null,
+      changeable: true,
+    };
+    renderApp();
+    await user.click(await rowFor('broken.iso'));
+    await user.click(within(await footer()).getByRole('button', { name: 'More actions for this download' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Mirrors…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mirrors' });
+    const label = (name: RegExp) => within(dialog).getByRole('checkbox', { name }).closest('label')?.textContent ?? '';
+    expect(label(/m3\.example\.org/)).toContain('Not encrypted');
+    expect(label(/m5\.example\.org/)).toContain('Not encrypted');
+    expect(label(/m4\.example\.org/)).not.toContain('Not encrypted');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  });
+
+  it('shows the mirrors a completed download used, to look at only (#564)', async () => {
+    const user = userEvent.setup();
+    state.mirrors.d = { chosen: ['https://m3.example.org/setup.exe'], announced: [], official: null, changeable: false };
+    renderApp();
+    await user.click(await rowFor('setup.exe'));
+    await user.click(within(await footer()).getByRole('button', { name: 'More actions for this download' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Mirrors…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mirrors' });
+    expect(await within(dialog).findByText(/It has completed: these are the mirrors it used/)).toBeTruthy();
+    expect(within(dialog).queryByText(/Pause the download/)).toBeNull();
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Use these mirrors' }).disabled).toBe(true);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  });
 });
 
 // #349 (PO decision): a plain click on a row opens the details panel, even when the user closed it.
@@ -498,6 +535,34 @@ describe('the details panel (#61)', () => {
     await chooseOption(user, within(dialog).getByLabelText('Category'), state.categories[0]?.name ?? '');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/^The category changed, but the file stayed at \/home\/user\/Downloads\/movie\.mp4/)).toBeTruthy();
+  });
+
+  it('says, by host, how each source of a download with mirrors served it, after it completes too (#564)', async () => {
+    const mirrored = makeRecord({
+      id: 'm',
+      fileName: 'server.iso',
+      status: 'completed',
+      completedAtMs: 9,
+      sources: [
+        { host: 'releases.example.com', lead: true, unencrypted: false, state: 'used', reason: null, bytes: 3 * 1024 * 1024 },
+        { host: 'mirror.example.org', lead: false, unencrypted: true, state: 'used', reason: null, bytes: 1024 * 1024 },
+        { host: 'slow.example.net', lead: false, unencrypted: false, state: 'unproven', reason: null, bytes: 0 },
+        { host: 'bad.example.net', lead: false, unencrypted: false, state: 'dropped', reason: 'It sent a different file.', bytes: 0 },
+      ],
+    });
+    const user = userEvent.setup();
+    installFakeBackend({ snapshot: withDownloads([mirrored, done]) });
+    renderApp();
+    await user.click(await rowFor('server.iso'));
+    const sources = within(await panel()).getByRole('region', { name: 'Sources' });
+    const text = (host: string) => within(sources).getByText(host).closest('div')?.textContent ?? '';
+    expect(text('releases.example.com')).toMatch(/Your link.*3\.0 MiB/);
+    expect(text('mirror.example.org')).toMatch(/Not encrypted.*1\.0 MiB/);
+    expect(text('slow.example.net')).toContain('Not used: it isn’t proven to be the same file');
+    expect(text('bad.example.net')).toContain('Left out: It sent a different file.');
+    // A download from one source has no such section.
+    await user.click(await rowFor('setup.exe'));
+    expect(within(await panel()).queryByRole('region', { name: 'Sources' })).toBeNull();
   });
 
   it('shows the verification state of a completed download', async () => {

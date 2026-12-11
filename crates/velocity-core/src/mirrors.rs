@@ -197,8 +197,15 @@ pub fn official_list(link: &str) -> Option<MirrorList> {
 
 impl MirrorList {
     /// The file's address on each mirror in `list`, at most [`MAX_CANDIDATES`], each checked by
-    /// [`check_mirror`], without `link` itself. `InvalidInput` when the list can't be read.
-    pub fn candidates(&self, list: &[u8], link: &str) -> Result<Vec<MirrorCandidate>, ErrorCode> {
+    /// [`check_mirror`], without `link` itself. The ones in the country `home` (two letters, the
+    /// computer's region) come first, before the list is cut (#564); otherwise the list's order
+    /// stays. `InvalidInput` when the list can't be read.
+    pub fn candidates(
+        &self,
+        list: &[u8],
+        link: &str,
+        home: Option<&str>,
+    ) -> Result<Vec<MirrorCandidate>, ErrorCode> {
         if list.len() > MAX_LIST_BYTES {
             return Err(ErrorCode::InvalidInput);
         }
@@ -244,10 +251,16 @@ impl MirrorList {
                 source: source.clone(),
                 country,
             });
-            if out.len() == MAX_CANDIDATES {
-                break;
-            }
         }
+        if let Some(home) = home {
+            // A stable sort: the list's own order stays within each group.
+            out.sort_by_key(|c| {
+                !c.country
+                    .as_deref()
+                    .is_some_and(|c| c.eq_ignore_ascii_case(home))
+            });
+        }
+        out.truncate(MAX_CANDIDATES);
         Ok(out)
     }
 }
@@ -601,7 +614,7 @@ mod tests {
     }
 
     fn urls(list: &MirrorList, fixture_name: &str, link: &str) -> Vec<String> {
-        list.candidates(&fixture(fixture_name), link)
+        list.candidates(&fixture(fixture_name), link, None)
             .unwrap()
             .into_iter()
             .map(|c| c.url)
@@ -691,11 +704,43 @@ mod tests {
     }
 
     #[test]
+    fn puts_the_mirrors_in_the_users_own_country_first_and_keeps_the_lists_order_otherwise() {
+        // #564 (PO decision "Windows region"): the system's region, with no network call.
+        let link = "https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso";
+        let list = official_list(link).unwrap();
+        let countries = |home| {
+            list.candidates(&fixture("ubuntu-cdmirrors.rss"), link, home)
+                .unwrap()
+                .into_iter()
+                .map(|c| c.country.unwrap())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(countries(Some("AU")), ["AU", "AU", "US", "JP"]);
+        assert_eq!(countries(Some("au")), ["AU", "AU", "US", "JP"]);
+        assert_eq!(countries(Some("NZ")), ["US", "JP", "AU", "AU"]);
+        assert_eq!(countries(None), ["US", "JP", "AU", "AU"]);
+    }
+
+    #[test]
+    fn keeps_the_users_country_when_the_list_has_more_mirrors_than_it_offers() {
+        let link = "https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso";
+        let list = official_list(link).unwrap();
+        let mut rss = String::from(r#"<rss xmlns:mirror="https://launchpad.net/"><channel>"#);
+        for i in 0..MAX_CANDIDATES {
+            rss += &format!("<item><link>https://us{i}.example.com/ubuntu/</link><mirror:countrycode>US</mirror:countrycode></item>");
+        }
+        rss += "<item><link>https://home.example.de/ubuntu/</link><mirror:countrycode>DE</mirror:countrycode></item></channel></rss>";
+        let found = list.candidates(rss.as_bytes(), link, Some("DE")).unwrap();
+        assert_eq!(found.len(), MAX_CANDIDATES);
+        assert_eq!(found[0].country.as_deref(), Some("DE"));
+    }
+
+    #[test]
     fn reads_ubuntus_cd_mirror_feed() {
         let link = "https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso";
         let list = official_list(link).unwrap();
         let found = list
-            .candidates(&fixture("ubuntu-cdmirrors.rss"), link)
+            .candidates(&fixture("ubuntu-cdmirrors.rss"), link, None)
             .unwrap();
         assert_eq!(
             found.iter().map(|c| (c.url.as_str(), c.country.as_deref())).collect::<Vec<_>>(),
@@ -751,7 +796,7 @@ mod tests {
         let link = "https://geo.mirror.pkgbuild.com/iso/2026.11.01/archlinux-2026.11.01-x86_64.iso";
         let found = official_list(link)
             .unwrap()
-            .candidates(&fixture("arch-mirrors.json"), link)
+            .candidates(&fixture("arch-mirrors.json"), link, None)
             .unwrap();
         assert_eq!(
             found.iter().map(|c| (c.url.as_str(), c.country.as_deref())).collect::<Vec<_>>(),
@@ -783,7 +828,7 @@ mod tests {
         let link = "https://download.opensuse.org/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-x86_64-Media.iso";
         let found = official_list(link)
             .unwrap()
-            .candidates(&fixture("opensuse.meta4"), link)
+            .candidates(&fixture("opensuse.meta4"), link, None)
             .unwrap();
         assert_eq!(
             found.iter().map(|c| (c.url.as_str(), c.country.as_deref())).collect::<Vec<_>>(),
@@ -816,14 +861,14 @@ mod tests {
         assert_eq!(
             official_list(link)
                 .unwrap()
-                .candidates(b"<html>busy</html>", link),
+                .candidates(b"<html>busy</html>", link, None),
             Err(ErrorCode::InvalidInput)
         );
         let link = "https://releases.ubuntu.com/26.04/x.iso";
         assert_eq!(
             official_list(link)
                 .unwrap()
-                .candidates(b"\xff\xfe not xml", link),
+                .candidates(b"\xff\xfe not xml", link, None),
             Err(ErrorCode::InvalidInput)
         );
     }
@@ -837,7 +882,7 @@ mod tests {
         assert_eq!(
             official_list(link)
                 .unwrap()
-                .candidates(list.as_bytes(), link)
+                .candidates(list.as_bytes(), link, None)
                 .unwrap()
                 .len(),
             MAX_CANDIDATES

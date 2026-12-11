@@ -10,6 +10,9 @@ import { PROJECT_NAMES } from './projects';
 
 const where = (c: MirrorCandidate) => (c.source.kind === 'announced' ? 'Named by the server' : `${PROJECT_NAMES[c.source.project]} list`);
 
+/** A mirror reached without encryption, for a link that has it (#564, PO decision): offered, and marked. */
+const unencrypted = (link: string, url: string) => /^https:/i.test(link) && /^(http|ftp):/i.test(url);
+
 /** A typed mirror the core will check again: here only that it is an `http`, `https` or `ftp` link. */
 const looksLikeMirror = (s: string) => /^(https?|ftp):\/\/[^/\s]+/i.test(s);
 
@@ -83,8 +86,9 @@ export function MirrorPicker({
       {problem ? <p role="status" className="text-xs text-fg-muted">{problem}</p> : null}
       {offered.length + typedOnes.length > 0 ? (
         <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-md border border-border p-2">
-          {[...offered.map((c) => ({ url: c.url, note: `${where(c)}${c.country ? ` · ${c.country}` : ''}` })), ...typedOnes.map((url) => ({ url, note: 'Added by you' }))].map(({ url, note }) => {
+          {[...offered.map((c) => ({ url: c.url, note: `${where(c)}${c.country ? ` · ${c.country}` : ''}` })), ...typedOnes.map((url) => ({ url, note: 'Added by you' }))].map(({ url, note: from }) => {
             const on = chosen.includes(url);
+            const note = unencrypted(link, url) ? `Not encrypted · ${from}` : from;
             return (
               <li key={url}>
                 <Checkbox checked={on} disabled={disabled || (!on && full)} onChange={(v) => { toggle(url, v); }}>
@@ -109,7 +113,10 @@ export function MirrorPicker({
         />
         <Button size="sm" variant="secondary" disabled={disabled || full || !looksLikeMirror(typed.trim())} onClick={addTyped}>Add</Button>
       </div>
-      <p className="text-xs text-fg-subtle">A mirror is used only if it serves exactly the same file.</p>
+      <p className="text-xs text-fg-subtle">
+        A mirror is used only if it serves exactly the same file.
+        {/^https:/i.test(link) ? ' One marked “Not encrypted” sends its part of the file without encryption.' : ''}
+      </p>
     </section>
   );
 }

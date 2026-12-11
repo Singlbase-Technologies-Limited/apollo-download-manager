@@ -13,6 +13,7 @@ export function makeRecord(over: Partial<DownloadRecord> = {}): DownloadRecord {
     startedAtMs: null,
     averageSpeedBps: null,
     progress: { ...sample.progress, connectionDetail: null },
+    sources: [],
     ...over,
   };
 }
