@@ -6038,6 +6038,84 @@ mod adding {
         );
     }
 
+    /// A link without a `.torrent` ending, added as a plain download into `s.dir`, which the
+    /// server names `name`; the album torrent's bytes are what it downloads. Its id.
+    fn served_torrent(s: &mut Setup, name: &str) -> String {
+        let link = "https://archlinux.example/releng/releases/2026.12.01/torrent/";
+        let id = added(&s.m.add_request(&links(&[link]), T0).unwrap()[0].outcome);
+        let source = s.dir.join("from");
+        fs::create_dir_all(&source).unwrap();
+        let (album, _) = album_file(&source);
+        fs::copy(album, s.dir.join(name)).unwrap();
+        s.direct.named(TransferId(1), name);
+        id
+    }
+
+    /// #594: a link the server sends as a torrent is added as one once it is downloaded, in its
+    /// folder; the `.torrent` file stays, a completed download.
+    #[test]
+    fn a_link_served_as_a_torrent_is_added_as_a_torrent() {
+        let mut s = setup("served-torrent");
+        let id = served_torrent(&mut s, "archlinux-2026.12.01-x86_64.iso.torrent");
+        s.direct.typed(TransferId(1), "application/x-bittorrent");
+        s.direct.complete(TransferId(1));
+        s.m.pump(T0 + 1);
+        assert_eq!(s.m.get(&id).unwrap().status, DownloadStatus::Completed);
+        assert!(s
+            .dir
+            .join("archlinux-2026.12.01-x86_64.iso.torrent")
+            .is_file());
+        let torrent =
+            s.m.snapshot()
+                .downloads
+                .into_iter()
+                .find(|d| d.kind == DownloadKind::Torrent)
+                .expect("a torrent was added");
+        assert_eq!(PathBuf::from(&torrent.directory), s.dir);
+        assert_eq!(s.torrents.spec(TorrentId(1)).directory, s.dir);
+    }
+
+    #[test]
+    fn a_link_is_known_as_a_torrent_by_its_name_too() {
+        let mut s = setup("named-torrent");
+        served_torrent(&mut s, "arch.torrent");
+        s.direct.complete(TransferId(1));
+        s.m.pump(T0 + 1);
+        assert!(s.torrents.log().contains(&"add".to_owned()));
+    }
+
+    #[test]
+    fn a_downloaded_file_that_is_no_torrent_fails_with_the_reason() {
+        let mut s = setup("not-torrent");
+        let id = served_torrent(&mut s, "arch.torrent");
+        fs::write(s.dir.join("arch.torrent"), "<html>not found</html>").unwrap();
+        s.direct.typed(TransferId(1), "application/x-bittorrent");
+        s.direct.complete(TransferId(1));
+        s.m.pump(T0 + 1);
+        let r = s.m.get(&id).unwrap();
+        assert_eq!(r.status, DownloadStatus::Failed);
+        let error = r.error.as_ref().unwrap();
+        assert!(error.message.contains("torrent"), "{}", error.message);
+        assert_eq!(r.completed_at_ms, None);
+        // The file the user downloaded is kept.
+        assert!(s.dir.join("arch.torrent").is_file());
+        assert!(s.torrents.log().iter().all(|l| l != "add"));
+    }
+
+    #[test]
+    fn with_bittorrent_off_a_downloaded_torrent_is_just_a_file() {
+        let mut s = setup("torrent-off");
+        let mut off = crate::settings::Settings::default();
+        off.advanced.enable_bittorrent = false;
+        s.m.set_settings(&off, T0).unwrap();
+        let id = served_torrent(&mut s, "arch.torrent");
+        s.direct.typed(TransferId(1), "application/x-bittorrent");
+        s.direct.complete(TransferId(1));
+        s.m.pump(T0 + 1);
+        assert_eq!(s.m.get(&id).unwrap().status, DownloadStatus::Completed);
+        assert!(s.torrents.log().iter().all(|l| l != "add"));
+    }
+
     /// The album torrent added to `s.dir`, its name known, with category subfolders turned on
     /// afterwards, so another category's folder is a subfolder.
     fn album_known(s: &mut Setup) -> String {

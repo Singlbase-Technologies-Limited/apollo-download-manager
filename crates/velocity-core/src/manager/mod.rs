@@ -841,6 +841,7 @@ impl Manager {
         }
         for id in std::mem::take(&mut self.just_completed) {
             self.follow_metalink(&id, now_ms);
+            self.follow_torrent(&id, now_ms);
         }
         self.move_paused_downloads();
         self.fill();
@@ -907,6 +908,67 @@ impl Manager {
                 None,
                 &format!(
                     "Apollo Download Manager downloaded this Metalink file but couldn't add its files: {why}"
+                ),
+            ));
+        }
+    }
+
+    /// Follows a completed download that is a `.torrent` file (#594): a link without a
+    /// `.torrent` ending ([`is_torrent_link`]) that the server sent as `application/x-bittorrent`
+    /// or named `.torrent` is added as a torrent, in its folder, as a `.torrent` file the user
+    /// chose. The file stays on disk as a completed download. One that can't be added fails, with
+    /// the reason. Nothing happens while BitTorrent is off: it is just a file.
+    fn follow_torrent(&mut self, id: &str, now_ms: u64) {
+        let Some(download) = self.downloads.get(id) else {
+            return;
+        };
+        let record = &download.record;
+        let followed = matches!(record.kind, DownloadKind::Http)
+            && record.status == DownloadStatus::Completed
+            && self.torrents_enabled;
+        let Some(name) = record.file_name.clone().filter(|_| followed) else {
+            return;
+        };
+        let by_name =
+            crate::naming::extension_of(&name).is_some_and(|e| e.eq_ignore_ascii_case("torrent"));
+        let by_type = download
+            .direct()
+            .and_then(|job| job.content_type.as_deref())
+            .is_some_and(|t| t == "application/x-bittorrent");
+        if !by_name && !by_type {
+            return;
+        }
+        let request = AddRequest {
+            torrent_files: vec![PathBuf::from(&record.directory)
+                .join(&name)
+                .to_string_lossy()
+                .into_owned()],
+            directory: Some(record.directory.clone()),
+            ..AddRequest::default()
+        };
+        let why = match self.add_request(&request, now_ms) {
+            Ok(results) => match results.into_iter().next().map(|r| r.outcome) {
+                // One already in the list is that torrent: there is nothing more to add.
+                Some(AddOutcome::Added { .. } | AddOutcome::Duplicate { .. }) => return,
+                Some(AddOutcome::Conflict { .. }) => {
+                    "a file or folder with the torrent's name is already in this folder".to_owned()
+                }
+                Some(AddOutcome::Failed { code }) => code.user_message().to_owned(),
+                // A `.torrent` file gives no other answer.
+                _ => "it couldn't be read as a torrent".to_owned(),
+            },
+            Err(code) => code.user_message().to_owned(),
+        };
+        if let Some(download) = self.downloads.get_mut(id) {
+            let record = &mut download.record;
+            record.status = DownloadStatus::Failed;
+            record.completed_at_ms = None;
+            self.unsaved.insert(id.to_owned());
+            record.error = Some(TransferError::new(
+                FailureClass::Permanent,
+                None,
+                &format!(
+                    "Apollo Download Manager downloaded this torrent file but couldn't add it as a torrent: {why}"
                 ),
             ));
         }
