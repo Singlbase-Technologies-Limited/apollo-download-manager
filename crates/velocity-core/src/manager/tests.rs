@@ -6107,6 +6107,12 @@ mod adding {
         let mut s = setup("torrent-off");
         let mut off = crate::settings::Settings::default();
         off.advanced.enable_bittorrent = false;
+        // The test's folder stays the default one.
+        off.downloads = FolderSettings {
+            default_directory: s.dir.to_string_lossy().into_owned(),
+            category_subfolders: false,
+            ..FolderSettings::default()
+        };
         s.m.set_settings(&off, T0).unwrap();
         let id = served_torrent(&mut s, "arch.torrent");
         s.direct.typed(TransferId(1), "application/x-bittorrent");
