@@ -374,8 +374,8 @@ pub struct DownloadRecord {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WaitsUntil {
     pub reason: WaitReason,
-    /// Local date and time, `YYYY-MM-DDTHH:MM`.
-    pub at: String,
+    /// Local date and time, `YYYY-MM-DDTHH:MM`; `None` for a schedule that never opens (#593).
+    pub at: Option<String>,
 }
 
 /// Why a queued download waits (#350).
@@ -386,6 +386,17 @@ pub enum WaitReason {
     Schedule,
     /// For the start time the user chose for it.
     ChosenTime,
+    /// For a schedule that never opens: its start and stop are the same (#593).
+    ScheduleNeverOpens,
+}
+
+impl WaitReason {
+    /// Every value, in contract order (the fixture shared with `src/contract.ts`).
+    pub const ALL: [WaitReason; 3] = [
+        WaitReason::Schedule,
+        WaitReason::ChosenTime,
+        WaitReason::ScheduleNeverOpens,
+    ];
 }
 
 /// A torrent's peers and seeding, as the torrent helper reports them (#61).
@@ -1466,6 +1477,21 @@ mod tests {
                 "naming-cases.json",
                 serde_json::json!({ "known": KNOWN, "cases": cases }),
             );
+        }
+
+        /// One `WaitsUntil` for each reason (#593): a time for the first two, none for a schedule
+        /// that never opens.
+        #[test]
+        fn contract_waits_until() {
+            let all: Vec<WaitsUntil> = WaitReason::ALL
+                .into_iter()
+                .map(|reason| WaitsUntil {
+                    reason,
+                    at: (reason != WaitReason::ScheduleNeverOpens)
+                        .then(|| "2026-10-20T02:00".to_owned()),
+                })
+                .collect();
+            check("waits-until.json", serde_json::to_value(all).unwrap());
         }
 
         #[test]

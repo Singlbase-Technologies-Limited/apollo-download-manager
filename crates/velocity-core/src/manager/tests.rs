@@ -7995,7 +7995,7 @@ mod start_at {
             waits(&m, &id),
             Some(WaitsUntil {
                 reason: WaitReason::ChosenTime,
-                at: "2026-10-24T03:00".to_owned()
+                at: Some("2026-10-24T03:00".to_owned())
             })
         );
         m.tick(T0, on(24, 3, 0));
@@ -8004,6 +8004,34 @@ mod start_at {
         control.status(TransferId(1), DownloadStatus::Downloading);
         m.tick(T0, on(24, 3, 1));
         assert_eq!(adds(&control), 1, "never twice");
+    }
+
+    /// #593 (PO decision: the row explains it): a schedule with the same start and stop never
+    /// opens. Settings allows it and says so; a download waiting for it says so too, rather than
+    /// that it waits its turn. (An enabled schedule with no day is refused on save.)
+    #[test]
+    fn a_schedule_that_never_opens_is_said_to() {
+        let (mut m, control) = manager(QueueSettings {
+            schedule: ScheduleSettings {
+                enabled: true,
+                start_time: "23:30".to_owned(),
+                stop_time: Some("23:30".to_owned()),
+                ..ScheduleSettings::default()
+            },
+            ..QueueSettings::default()
+        });
+        m.tick(T0, on(19, 12, 0));
+        let id = m.add(DownloadKind::Http, named("never"), T0).unwrap();
+        m.tick(T0, on(19, 23, 31));
+        assert_eq!(adds(&control), 0);
+        assert_eq!(m.snapshot().schedule, None, "Settings: it never opens");
+        assert_eq!(
+            waits(&m, &id),
+            Some(WaitsUntil {
+                reason: WaitReason::ScheduleNeverOpens,
+                at: None
+            })
+        );
     }
 
     #[test]
@@ -8022,7 +8050,7 @@ mod start_at {
             waits(&m, &scheduled),
             Some(WaitsUntil {
                 reason: WaitReason::Schedule,
-                at: "2026-10-20T02:00".to_owned()
+                at: Some("2026-10-20T02:00".to_owned())
             }),
             "a scheduled download says when the window opens"
         );
@@ -8138,7 +8166,7 @@ mod start_at {
         let mut m = Manager::open(Box::new(FakeTransfer::new()), db).unwrap();
         m.tick(T0, on(19, 12, 1));
         assert_eq!(
-            waits(&m, &id).map(|w| w.at),
+            waits(&m, &id).and_then(|w| w.at),
             Some("2026-10-24T03:00".to_owned())
         );
     }
