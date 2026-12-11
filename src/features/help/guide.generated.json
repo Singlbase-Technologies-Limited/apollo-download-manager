@@ -14133,13 +14133,13 @@
        [
         {
          "type": "text",
-         "text": "\"the transfer engine stopped unexpectedly\", \"… stopped responding and was restarted\" or \"… was restarted\", on a queued download"
+         "text": "\"The transfer engine stopped unexpectedly\", \"… stopped responding and was restarted\" or \"… was restarted\", then \"The download carries on from the last saved point.\", on a queued download"
         }
        ],
        [
         {
          "type": "text",
-         "text": "The download engine crashed, hung or was restarted. The download waits, and resumes once it runs again"
+         "text": "The download engine crashed, hung or was restarted. The download waits, and resumes once it runs again. Its progress goes back to the last saved point, because bytes received after it went with the engine"
         }
        ],
        [
@@ -14351,7 +14351,7 @@
     {
      "anchor": "apollo-download-managers-engines-and-the-browser",
      "heading": "Apollo Download Manager's engines and the browser",
-     "text": "Message What it means What to do \"the transfer engine stopped unexpectedly\", \"… stopped responding and was restarted\" or \"… was restarted\", on a queued download The download engine crashed, hung or was restarted. The download waits, and resumes once it runs again Nothing. If it happens again, export the diagnostics report and report it (Troubleshooting) A notice that the transfer engine isn't running, and downloads wait It crashed more than 5 times in 5 minutes, so it isn't started again on its own Restart transfer engine in Settings, About and diagnostics. If it keeps crashing, report it The engine or the torrent helper is missing, or doesn't match the app A program is missing beside Apollo Download Manager, or is from another version Reinstall Apollo Download Manager The extension says \"The connection to Apollo DM is not set up\" That browser isn't registered, or was registered for another copy Settings, Browser: Register that browser, then reload the extension (Use with your browser) The extension says \"Apollo Download Manager is not running\" or \"was started but didn't answer in time\" Apollo Download Manager couldn't be started within 10 seconds, so the browser downloaded the file itself Try the link again once Apollo Download Manager is open. If it never starts, reinstall it Settings, Browser says the browser connection program isn't installed A program is missing beside Apollo Download Manager Reinstall Apollo Download Manager"
+     "text": "Message What it means What to do \"The transfer engine stopped unexpectedly\", \"… stopped responding and was restarted\" or \"… was restarted\", then \"The download carries on from the last saved point.\", on a queued download The download engine crashed, hung or was restarted. The download waits, and resumes once it runs again. Its progress goes back to the last saved point, because bytes received after it went with the engine Nothing. If it happens again, export the diagnostics report and report it (Troubleshooting) A notice that the transfer engine isn't running, and downloads wait It crashed more than 5 times in 5 minutes, so it isn't started again on its own Restart transfer engine in Settings, About and diagnostics. If it keeps crashing, report it The engine or the torrent helper is missing, or doesn't match the app A program is missing beside Apollo Download Manager, or is from another version Reinstall Apollo Download Manager The extension says \"The connection to Apollo DM is not set up\" That browser isn't registered, or was registered for another copy Settings, Browser: Register that browser, then reload the extension (Use with your browser) The extension says \"Apollo Download Manager is not running\" or \"was started but didn't answer in time\" Apollo Download Manager couldn't be started within 10 seconds, so the browser downloaded the file itself Try the link again once Apollo Download Manager is open. If it never starts, reinstall it Settings, Browser says the browser connection program isn't installed A program is missing beside Apollo Download Manager Reinstall Apollo Download Manager"
     }
    ],
    "file": "download-messages.md"

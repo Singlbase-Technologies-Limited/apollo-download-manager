@@ -35,7 +35,8 @@ use crate::keychain::{Keychain, NoKeychain};
 use crate::queue::LocalTime;
 use crate::torrent::parse_metadata;
 use crate::transfer::{
-    Credentials, DirectTransfer, Header, Limits, SshKey, TransferId, TransferSpec,
+    Credentials, DirectTransfer, Header, Limits, Resume, SshKey, TransferId, TransferSpec,
+    ENGINE_HUNG, ENGINE_RESTARTED,
 };
 
 /// The note on a download that came back without the login it had.
@@ -315,6 +316,16 @@ impl Manager {
             return;
         };
         let resume = resume_from(&d.record.source_url, checkpoint.as_ref());
+        // What the next engine carries on from: bytes written after the last checkpoint went
+        // with the engine, so they aren't shown until it reports them again (#603).
+        if d.direct_mut().is_some() {
+            d.record.progress.completed_bytes = match &resume {
+                Resume::Checkpoint { checkpoint } => {
+                    checkpoint.durable.iter().map(|(a, b)| b - a).sum()
+                }
+                _ => 0,
+            };
+        }
         if let Some(job) = d.direct_mut() {
             job.transfer = None;
             job.resume = Some(resume);
@@ -323,7 +334,7 @@ impl Manager {
         d.activity.forget_run();
         d.record.progress.download_speed_bps = 0;
         d.record.progress.connections = 0;
-        d.record.error = Some(error);
+        d.record.error = Some(in_plain_words(error));
         d.record.status = d.waiting_status();
         // The engine that would have tried again is gone (#59).
         d.record.retry_at_ms = None;
@@ -373,4 +384,20 @@ impl Manager {
         }
         Ok(())
     }
+}
+
+/// The supervisor's report of a lost engine, in the words the window shows (#603); its own words
+/// stay as the technical detail.
+fn in_plain_words(error: TransferError) -> TransferError {
+    let what = match error.message.as_str() {
+        ENGINE_HUNG => "The transfer engine stopped responding and was restarted.",
+        ENGINE_RESTARTED => "The transfer engine was restarted.",
+        _ => "The transfer engine stopped unexpectedly.",
+    };
+    TransferError::new(
+        error.class,
+        None,
+        &format!("{what} The download carries on from the last saved point."),
+    )
+    .with_detail(error.message)
 }
