@@ -6,9 +6,9 @@ import type { Capabilities, Checksum, DownloadKind, HashAlgorithm, Header } from
 /** The most links and `.torrent` files one request adds (`MAX_ADD`). */
 export const MAX_ADD = 500;
 
-/** Pasted text as links: one per line or space, each once (V1's `splitSources`). */
+/** Pasted text as links: one per line, trimmed, each once (#562; V1's `splitSources` split on spaces too). */
 export function splitLinks(text: string): string[] {
-  return [...new Set(text.split(/\s+/).filter((s) => s !== ''))];
+  return [...new Set(text.split(/\r?\n/).map((s) => s.trim()).filter((s) => s !== ''))];
 }
 
 /** A pattern link and what it makes (#468), for the dialog to show before adding. */
@@ -155,6 +155,8 @@ export function linkProblem(link: string, capabilities: Capabilities | undefined
   const kind = SCHEMES[u.protocol.toLowerCase()];
   if (kind === undefined) return 'Only http, https, ftp, ftps, sftp and magnet links are supported.';
   if (u.hostname === '') return 'This is not a complete link. It should start with https://, http://, ftp:// or sftp://.';
+  // A link has no spaces; the URL parser would take two links on one line as one (#562).
+  if (/\s/.test(link)) return 'Put one link on each line. A link has no spaces.';
   if (u.username !== '' || u.password !== '') return 'Put the user name and password in their own fields, not in the link.';
   if (capabilities && !isTorrentLink(link)) {
     const available = availability(capabilities, kind);
