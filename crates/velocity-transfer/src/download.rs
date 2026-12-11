@@ -1999,6 +1999,8 @@ struct Asking<'a> {
     /// another origin than the first URL's (#55).
     options: Arc<RequestOptions>,
     source: SourceId,
+    /// It is one of several sources, and not the one the download started from (#567).
+    mirror: bool,
     /// For a source that hasn't proven itself: whether the download has trusted piece hashes,
     /// and the lead's file, which its answer must match ([`sources::admission`]).
     admit: Option<(bool, Representation)>,
@@ -2029,9 +2031,19 @@ fn request(
     let admit = asking.admit.clone();
     let answer = admit.as_ref().map(|_| Arc::new(Mutex::new(None)));
     let answered = answer.clone();
+    let mirror = asking.mirror;
     let fetch = fetch_on(lp, fetch_request, move |head: &ResponseHead| {
         asked.note(head);
         let mut result = check_segment(head, a, b, total, &file);
+        if mirror {
+            // A mirror's refusal is the mirror's, not the download's link expiring (#567).
+            result = result.map_err(|r| match r {
+                SegmentRejection::Invalid(e) => {
+                    SegmentRejection::Invalid(failure::mirror_refused(e))
+                }
+                other => other,
+            });
+        }
         if let (Ok(_), Some((pieces, first)), Some(answered)) = (&result, &admit, &answered) {
             // A source's first answer: it may serve only when it proves to be the same file.
             let now = Representation::of(head);
@@ -2347,6 +2359,7 @@ fn fetch_ranges(
                             Arc::clone(&elsewhere)
                         },
                         source,
+                        mirror: multi && source != sources.lead(),
                         admit,
                     },
                     lease,
