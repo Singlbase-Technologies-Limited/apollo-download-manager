@@ -95,6 +95,43 @@ impl RetryPolicy {
         })
     }
 
+    /// [`Self::download_wait`], but a throttling server's own `Retry-After`, when its last answer
+    /// gave one, is waited instead of the policy's (#597, RFC 9110 §10.2.3), at most
+    /// [`Self::max_retry_after`].
+    pub fn restart_wait(
+        &self,
+        class: FailureClass,
+        attempt: u32,
+        failing_for: Duration,
+        asked: Option<Duration>,
+    ) -> Option<Duration> {
+        let wait = self.download_wait(class, attempt, failing_for)?;
+        Some(match (class, asked) {
+            (FailureClass::Throttled, Some(asked)) => asked.min(self.max_retry_after),
+            _ => wait,
+        })
+    }
+
+    /// Every try a download makes before it stays failed: [`Self::failures_in_a_row`] in each of
+    /// its first start and [`Self::download_retries`] restarts.
+    pub fn tries(&self) -> u32 {
+        self.failures_in_a_row
+            .saturating_mul(self.download_retries.saturating_add(1))
+    }
+
+    /// What a wait says comes next: try number `next` (from 1) of [`Self::tries`], one count
+    /// across the starts (PO decision on #597); past them, the ride-out (#317).
+    pub fn next_try(&self, next: u32) -> String {
+        let tries = self.tries();
+        if next <= tries {
+            format!("Trying again ({next} of {tries}).")
+        } else {
+            let minutes = self.ride_out.as_secs().div_ceil(60);
+            let unit = if minutes == 1 { "minute" } else { "minutes" };
+            format!("Retrying automatically for up to {minutes} {unit}.")
+        }
+    }
+
     /// The wait before restart number `attempt` (from 1) of a download that failed with `class`
     /// and has had no new byte for `failing_for`, or `None` when it stays failed. Network trouble
     /// is ridden out for [`Self::ride_out`], trying at least every [`Self::max_wait`] (#317).
@@ -137,6 +174,32 @@ mod tests {
     fn rng() -> (fastrand::Rng, u64) {
         let seed = fastrand::u64(..);
         (fastrand::Rng::with_seed(seed), seed)
+    }
+
+    #[test]
+    fn a_restart_waits_what_a_throttling_server_asked() {
+        // #597: a 503 with `Retry-After: 20` was waited 60 s between starts.
+        let asked = Some(Duration::from_secs(20));
+        assert_eq!(P.restart_wait(Throttled, 1, Duration::ZERO, asked), asked);
+        assert_eq!(
+            P.restart_wait(
+                Throttled,
+                1,
+                Duration::ZERO,
+                Some(Duration::from_secs(3600))
+            ),
+            Some(P.max_retry_after)
+        );
+        assert_eq!(
+            P.restart_wait(Throttled, 1, Duration::ZERO, None),
+            P.download_wait(Throttled, 1, Duration::ZERO)
+        );
+        // Only a throttle's wait is the server's; the budget stays the policy's.
+        assert_eq!(
+            P.restart_wait(Transient, 1, Duration::ZERO, asked),
+            P.download_wait(Transient, 1, Duration::ZERO)
+        );
+        assert_eq!(P.restart_wait(Throttled, 3, Duration::ZERO, asked), None);
     }
 
     #[test]

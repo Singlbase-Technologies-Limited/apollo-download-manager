@@ -1020,6 +1020,12 @@ fn run(shared: &Shared, id: TransferId, job: &Job, resume: Option<&Resume>, cont
         options
     };
     let mut resume = resume.cloned();
+    // What it was started to resume from: a restart before a checkpoint of its own resumes from it
+    // again. Starting over deleted the bytes it resumed with, and a start that then never reached
+    // the server wasn't started again, so an outage failed it in seconds (#597, campaign C19).
+    let resumed_from = resume
+        .clone()
+        .filter(|r| !matches!(r, Resume::DiscardPartFile {}));
     let mut restarts = 0;
     // When the failures in a row began, and the durable bytes then.
     let mut failing_since: Option<(Instant, u64)> = None;
@@ -1052,23 +1058,16 @@ fn run(shared: &Shared, id: TransferId, job: &Job, resume: Option<&Resume>, cont
         };
         failing_since = Some((since, durable));
         let policy = *lock_value(&shared.retry);
-        let Some(wait) = policy.download_wait(e.class, restarts, since.elapsed()) else {
+        // A throttling server's own Retry-After, when it gave one (#597).
+        let asked = control.asked_wait();
+        let Some(wait) = policy.restart_wait(e.class, restarts, since.elapsed(), asked) else {
             break result;
         };
+        // One count across the starts: the next start's first try (PO decision on #597).
+        let earlier = restarts.saturating_mul(policy.failures_in_a_row);
+        control.set_earlier_tries(earlier);
         let mut waiting = e.clone();
-        waiting.message = if restarts <= policy.download_retries {
-            format!(
-                "{} Retrying automatically ({restarts} of {}).",
-                e.message, policy.download_retries
-            )
-        } else {
-            let minutes = policy.ride_out.as_secs().div_ceil(60);
-            let unit = if minutes == 1 { "minute" } else { "minutes" };
-            format!(
-                "{} Retrying automatically for up to {minutes} {unit}.",
-                e.message
-            )
-        };
+        waiting.message = format!("{} {}", e.message, policy.next_try(earlier + 1));
         update(shared, id, |s| {
             s.status = DownloadStatus::Retrying;
             // The restart's own time, never the last request's wait, which is over.
@@ -1090,7 +1089,7 @@ fn run(shared: &Shared, id: TransferId, job: &Job, resume: Option<&Resume>, cont
         // download starts over (PO decision on #43).
         resume = Some(match last_checkpoint(shared, id) {
             Some(checkpoint) => Resume::Checkpoint { checkpoint },
-            None => Resume::DiscardPartFile {},
+            None => resumed_from.clone().unwrap_or(Resume::DiscardPartFile {}),
         });
     };
     ended(shared, id, |s| {
@@ -1099,6 +1098,10 @@ fn run(shared: &Shared, id: TransferId, job: &Job, resume: Option<&Resume>, cont
         match result {
             Ok(report) => {
                 s.status = DownloadStatus::Completed;
+                // Nothing left to wait for or retry: a completed row never keeps a retry's
+                // message (#597, campaign C09).
+                s.error = None;
+                s.retry_at_ms = None;
                 s.progress.completed_bytes = report.total;
                 s.progress.total_bytes = Some(report.total);
                 s.wasted_bytes = report.wasted_bytes;
@@ -1106,11 +1109,19 @@ fn run(shared: &Shared, id: TransferId, job: &Job, resume: Option<&Resume>, cont
             }
             Err(DownloadError::Cancelled) => s.status = DownloadStatus::Removed,
             Err(DownloadError::Paused) => s.status = DownloadStatus::Paused,
+            // Checked only once every byte arrived: the row shows them all, not the last progress
+            // report before the check (#597, campaign C17: 97.1%).
+            Err(DownloadError::IntegrityFailed(e)) => {
+                s.status = DownloadStatus::Failed;
+                s.error = Some(e);
+                if let Some(total) = s.progress.total_bytes {
+                    s.progress.completed_bytes = total;
+                }
+            }
             Err(
                 DownloadError::Transfer(e)
                 | DownloadError::Changed(e)
                 | DownloadError::EncodingChanged(e)
-                | DownloadError::IntegrityFailed(e)
                 | DownloadError::Unreachable(e),
             ) => {
                 s.status = DownloadStatus::Failed;

@@ -146,6 +146,12 @@ pub struct Control {
     active: AtomicU32,
     /// The most connections a throttling server left it; 0 when none did.
     throttled_to: AtomicU32,
+    /// The tries the download's earlier starts made, so this start's count goes on from them
+    /// (PO decision on #597).
+    earlier_tries: AtomicU32,
+    /// What the last throttling answer's `Retry-After` asked, for the engine's wait before it
+    /// starts the download again (#597).
+    asked_wait: Arc<Mutex<Option<Duration>>>,
     /// The count an earlier download from the server settled at (#325); 0 when none is known.
     start_connections: AtomicU32,
     /// The rest of the file was too small to split for another connection.
@@ -252,6 +258,16 @@ impl Control {
 
     /// The most connections the server is known to serve this client, from an earlier download
     /// it throttled (#247); `None` when it isn't known to throttle.
+    /// Sets the tries the download's earlier starts made: this start counts on from them (#597).
+    pub fn set_earlier_tries(&self, tries: u32) {
+        self.earlier_tries.store(tries, Ordering::Release);
+    }
+
+    /// What the last throttling answer's `Retry-After` asked, if it asked anything (#597).
+    pub fn asked_wait(&self) -> Option<Duration> {
+        *self.asked_wait.lock().expect("the asked wait lock")
+    }
+
     pub fn with_throttled_to(self, connections: Option<u32>) -> Self {
         self.throttled_to
             .store(connections.unwrap_or(0), Ordering::Release);
@@ -1508,7 +1524,7 @@ fn probe_retrying(
     control: &Control,
     policy: &RetryPolicy,
 ) -> Result<(Probed, u32), DownloadError> {
-    let mut retrier = Retrier::new(*policy);
+    let mut retrier = Retrier::new(*policy).after(control);
     let mut retries = 0;
     // The answer whose bytes were kept: every retry must be about the same file (#45).
     let mut earlier: Option<Answered> = None;
@@ -1789,6 +1805,10 @@ impl RetryAfter {
 /// Counts the failures in a row of one part of a download, and decides each wait (#48).
 struct Retrier {
     policy: RetryPolicy,
+    /// The tries the download's earlier starts made (#597).
+    earlier: u32,
+    /// Where a throttle's `Retry-After` is noted for the engine (#597).
+    asked: Option<Arc<Mutex<Option<Duration>>>>,
     failures: u32,
     /// The bytes written at the last failure: more since then means progress.
     written: u64,
@@ -1799,21 +1819,29 @@ impl Retrier {
     fn new(policy: RetryPolicy) -> Self {
         Retrier {
             policy,
+            earlier: 0,
+            asked: None,
             failures: 0,
             written: 0,
             rng: fastrand::Rng::new(),
         }
     }
 
+    /// Counts on from the tries the download's earlier starts made (#597).
+    fn after(mut self, control: &Control) -> Self {
+        self.earlier = control.earlier_tries.load(Ordering::Acquire);
+        self.asked = Some(Arc::clone(&control.asked_wait));
+        self
+    }
+
     /// `error` as the reason for the wait [`Retrier::wait`] just gave: which try comes next, of
-    /// the ones a start makes before it gives up (#245).
+    /// every try the download makes, one count across its starts (#245, PO decision on #597).
     fn why(&self, error: &TransferError) -> TransferError {
         let mut why = error.clone();
         why.message = format!(
-            "{} Trying again ({} of {}).",
+            "{} {}",
             error.message,
-            self.failures + 1,
-            self.policy.failures_in_a_row
+            self.policy.next_try(self.earlier + self.failures + 1)
         );
         why
     }
@@ -1839,6 +1867,11 @@ impl Retrier {
         retry_after: Option<Duration>,
         written: u64,
     ) -> Option<Duration> {
+        if error.class == FailureClass::Throttled {
+            if let Some(asked) = &self.asked {
+                *asked.lock().expect("the asked wait lock") = retry_after;
+            }
+        }
         if !error.retryable {
             return None;
         }
@@ -2129,7 +2162,7 @@ fn fetch_ranges(
     let mut active: HashMap<LeaseId, Active> = HashMap::new();
     // Connections waiting out a retry wait, by when each may be used again, and why (#245).
     let mut waiting: Vec<(Instant, Option<TransferError>)> = Vec::new();
-    let mut retrier = Retrier::new(*policy);
+    let mut retrier = Retrier::new(*policy).after(control);
     let (mut fetches, mut splits, mut anomalies) = (0u32, 0u32, 0u32);
     let mut ranges_ignored = false;
     let mut failure: Option<TransferError> = None;
@@ -2661,7 +2694,7 @@ fn fetch_sequential(
     let mut fetches = 0;
     let mut anomalies = 0;
     let mut cursor = start;
-    let mut retrier = Retrier::new(*policy);
+    let mut retrier = Retrier::new(*policy).after(control);
     loop {
         fetches += 1;
         let from = cursor;
@@ -2786,7 +2819,7 @@ fn stream_gaps(
 ) -> Result<(u64, u32), DownloadError> {
     control.running(1, false);
     control.one_stream();
-    let mut retrier = Retrier::new(*policy);
+    let mut retrier = Retrier::new(*policy).after(control);
     let mut fetches = 0;
     loop {
         fetches += 1;
