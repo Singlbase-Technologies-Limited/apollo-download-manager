@@ -235,6 +235,12 @@ describe('statusHelp', () => {
     expect(help).toContain('Retry');
   });
 
+  it('says a torrent waiting for peers let the next download have its place (#595)', () => {
+    const help = statusHelp(makeRecord({ kind: 'torrent', status: 'stalled' }), {});
+    expect(help).toContain('5 minutes');
+    expect(help).toContain('let the next download have its place');
+  });
+
   it('says how many downloads run at once for one that waits its turn', () => {
     expect(statusHelp(makeRecord({ status: 'queued' }), { maxConcurrent: 2 })).toContain('2 downloads');
     expect(statusHelp(makeRecord({ status: 'queued', waitsUntil: { at: '2026-11-10T08:00:00', reason: 'chosenTime' } }), { maxConcurrent: 2 })).toContain('start time');

@@ -4201,6 +4201,113 @@ mod torrents {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    const FIVE_MINUTES: u64 = 5 * 60 * 1000;
+
+    fn peers(n: u32) -> TorrentActivity {
+        TorrentActivity {
+            peers: n,
+            seeds: 0,
+            uploaded_bytes: 0,
+            seeding_secs: 0,
+            seed_queued: false,
+        }
+    }
+
+    /// One slot: a magnet that finds no peers, and a direct download queued behind it.
+    fn dead_magnet(test: &str) -> (Setup, PathBuf, String, String) {
+        let dir = folder(test);
+        let mut s = setup(1);
+        let a =
+            s.m.add_torrent(request(&dir), AddOptions::default(), T0)
+                .unwrap();
+        let b = s.m.add(DownloadKind::Http, spec(), T0).unwrap();
+        s.m.pump(T0);
+        assert!(s.direct.log().is_empty(), "the torrent holds the one slot");
+        (s, dir, a, b)
+    }
+
+    /// #595: a torrent with no peers and no data for 5 minutes says it waits for peers, and
+    /// lets the next download have its slot (PO decision, changing #58's rule).
+    #[test]
+    fn a_torrent_without_peers_for_five_minutes_frees_its_slot() {
+        let (mut s, dir, a, _) = dead_magnet("no-peers");
+        s.m.pump(T0 + FIVE_MINUTES - 1);
+        assert!(s.direct.log().is_empty(), "not yet");
+        s.m.pump(T0 + FIVE_MINUTES);
+        assert_eq!(status(&s.m, &a), DownloadStatus::Stalled);
+        assert_eq!(s.direct.log(), ["add"], "the next download takes the slot");
+        s.m.pump(T0 + FIVE_MINUTES + 1);
+        assert_eq!(status(&s.m, &a), DownloadStatus::Stalled);
+        assert_eq!(s.direct.log(), ["add"]);
+        assert!(
+            !s.torrents.log().contains(&"pause 1".to_owned()),
+            "it keeps looking for peers"
+        );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_torrent_with_peers_or_data_keeps_its_slot() {
+        let (mut s, dir, a, _) = dead_magnet("some-peers");
+        s.torrents.activity(TorrentId(1), peers(2));
+        s.m.pump(T0 + FIVE_MINUTES);
+        assert!(s.direct.log().is_empty(), "it has peers");
+
+        s.torrents.activity(TorrentId(1), peers(0));
+        s.torrents.progress(TorrentId(1), 1000);
+        s.m.pump(T0 + 2 * FIVE_MINUTES - 1);
+        assert!(s.direct.log().is_empty(), "data came 5 minutes ago");
+        s.torrents.progress(TorrentId(1), 2000);
+        s.m.pump(T0 + 3 * FIVE_MINUTES - 2);
+        assert!(s.direct.log().is_empty(), "more data came");
+        assert_eq!(status(&s.m, &a), DownloadStatus::Downloading);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Back with peers, it takes a free slot; with none free it waits at its place in the queue,
+    /// and interrupts nothing (PO decision on #595).
+    #[test]
+    fn a_torrent_that_finds_peers_again_waits_for_a_slot_in_queue_order() {
+        let (mut s, dir, a, b) = dead_magnet("peers-back");
+        s.m.pump(T0 + FIVE_MINUTES);
+        assert_eq!(s.direct.log(), ["add"], "the next download takes the slot");
+
+        s.torrents.activity(TorrentId(1), peers(3));
+        s.m.pump(T0 + FIVE_MINUTES + 1);
+        assert_eq!(status(&s.m, &a), DownloadStatus::Queued);
+        assert!(s.torrents.log().contains(&"pause 1".to_owned()));
+        assert_eq!(
+            s.direct.log(),
+            ["add"],
+            "the other download isn't interrupted"
+        );
+
+        s.direct.complete(TransferId(1));
+        s.m.pump(T0 + FIVE_MINUTES + 2);
+        assert_eq!(status(&s.m, &b), DownloadStatus::Completed);
+        assert!(s.torrents.log().contains(&"resume 1".to_owned()));
+        s.m.pump(T0 + FIVE_MINUTES + 3);
+        assert_eq!(status(&s.m, &a), DownloadStatus::Downloading);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_torrent_that_finds_peers_again_takes_a_free_slot() {
+        let (mut s, dir, a, b) = dead_magnet("peers-free-slot");
+        s.m.pump(T0 + FIVE_MINUTES);
+        s.direct.complete(TransferId(1));
+        s.m.pump(T0 + FIVE_MINUTES + 1);
+        assert_eq!(status(&s.m, &b), DownloadStatus::Completed);
+        assert_eq!(status(&s.m, &a), DownloadStatus::Stalled, "still no peers");
+
+        s.torrents.activity(TorrentId(1), peers(3));
+        s.torrents.progress(TorrentId(1), 1000);
+        s.m.pump(T0 + FIVE_MINUTES + 2);
+        assert_eq!(status(&s.m, &a), DownloadStatus::Downloading);
+        assert!(!s.torrents.log().contains(&"pause 1".to_owned()));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn files_are_chosen_and_the_choice_is_stored() {
         let dir = folder("choose");

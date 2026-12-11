@@ -4,6 +4,11 @@
 //! - **The queue (PO decision on #58):** a torrent takes a slot while it fetches its metadata or
 //!   downloads, as in V1, where aria2 counted torrents. Choosing files, seeding (which has its own
 //!   limit, `maxActiveSeeds`) and paused don't take one.
+//! - **Waiting for peers (PO decision on #595, changing #58's rule):** one that has had no peers
+//!   and received no data for [`NO_PEERS_MS`] shows Stalled ("Waiting for peers") and gives its
+//!   slot to the next download, while the helper keeps looking for peers. When it finds some it
+//!   takes a free slot, or, with none free, waits at its place in the queue: it interrupts
+//!   nothing.
 //! - **What is stored** (`database::torrents`): the magnet link without its trackers, or the
 //!   `.torrent` file's path; the file choice, the seeding policy and the limits; the metadata, once
 //!   known and checked against the torrent's info hash (#62); and libtorrent's resume data without
@@ -41,6 +46,10 @@ use crate::torrent_files::{delete_owned, owned_paths, Kept};
 /// before giving up with a warning. Just after the metadata arrives the helper can't always give
 /// it yet, which a single try took for good (#268). One snapshot comes about every second.
 const METADATA_TRIES: u32 = 10;
+
+/// How long a torrent may hold a slot with no peers and no data before it gives the slot up
+/// (#595): 5 minutes (PO decision).
+pub(super) const NO_PEERS_MS: u64 = 5 * 60 * 1000;
 
 /// A torrent to add.
 #[derive(Clone, Debug, PartialEq)]
@@ -93,6 +102,10 @@ pub(super) struct TorrentJob {
     pub(super) moving_to: Option<PathBuf>,
     /// The info hashes and upload last saved.
     identity: (Option<String>, Option<String>, u64),
+    /// While it runs: when it last had peers or received data, or when it started (#595).
+    alive_at_ms: Option<u64>,
+    /// It gave up its slot, and waits for peers (#595).
+    pub(super) starved: bool,
 }
 
 impl TorrentJob {
@@ -133,6 +146,8 @@ impl TorrentJob {
             metadata_tries: 0,
             moving_to: None,
             identity: (None, None, 0),
+            alive_at_ms: None,
+            starved: false,
         }
     }
 }
@@ -615,12 +630,15 @@ impl Manager {
             self.mark(id);
             return;
         }
+        let waiting_for_peers = self.watch_peers(id, snapshot, now_ms);
         let d = self.downloads.get_mut(id).expect("known");
         let before = d.record.clone();
         // The queue pauses torrents it holds back; they show as waiting. A running status sent
         // before the helper paused one the user paused doesn't undo that (#63, V1 #40), as for
         // direct downloads (#59).
-        let status = if snapshot.status == DownloadStatus::Paused && !d.running {
+        let status = if let Some(status) = waiting_for_peers {
+            status
+        } else if snapshot.status == DownloadStatus::Paused && !d.running {
             d.waiting_status()
         } else if !d.running && super::is_running_status(snapshot.status) {
             d.record.status
@@ -694,6 +712,84 @@ impl Manager {
         }
         self.torrent_identity(id, snapshot);
         self.torrent_metadata(id, snapshot, now_ms);
+    }
+
+    /// Notes when a running torrent last had peers or received data (#595). One that gave up its
+    /// slot stays Stalled while it has none; once it has some, it runs on in a free slot, or,
+    /// with none free, is paused to wait at its place in the queue. The status to show instead
+    /// of the helper's, if any.
+    fn watch_peers(
+        &mut self,
+        id: &str,
+        snapshot: &TorrentSnapshot,
+        now_ms: u64,
+    ) -> Option<DownloadStatus> {
+        let free = self.free_slots();
+        let d = self.downloads.get_mut(id)?;
+        let received = snapshot.progress.completed_bytes > d.record.progress.completed_bytes;
+        let alive = snapshot.peers > 0 || received;
+        let running = d.running;
+        let Job::Torrent(job) = &mut d.job else {
+            return None;
+        };
+        if alive && running {
+            job.alive_at_ms = Some(now_ms);
+        }
+        if !job.starved || !running {
+            return None;
+        }
+        if !alive {
+            return super::is_running_status(snapshot.status).then_some(DownloadStatus::Stalled);
+        }
+        job.starved = false;
+        if free > 0 {
+            return None;
+        }
+        // No slot is free: it waits for one, in queue order.
+        match self.pause_in_engine(id) {
+            Ok(()) => {
+                let d = self.downloads.get_mut(id).expect("known");
+                d.running = false;
+                Some(d.waiting_status())
+            }
+            // It runs on in the slot it is given back, and the queue waits for it.
+            Err(_) => None,
+        }
+    }
+
+    /// Gives up the slot of each running torrent that has had no peers and received no data for
+    /// [`NO_PEERS_MS`] (#595). Whether any did.
+    pub(super) fn starve_torrents(&mut self, now_ms: u64) -> bool {
+        let mut starved = Vec::new();
+        for (id, d) in &mut self.downloads {
+            let running = d.running;
+            let status = d.record.status;
+            let Job::Torrent(job) = &mut d.job else {
+                continue;
+            };
+            if !running {
+                job.alive_at_ms = None;
+                job.starved = false;
+                continue;
+            }
+            let since = *job.alive_at_ms.get_or_insert(now_ms);
+            let looking = matches!(
+                status,
+                DownloadStatus::Connecting
+                    | DownloadStatus::Downloading
+                    | DownloadStatus::FetchingMetadata
+            );
+            if looking && !job.starved && now_ms.saturating_sub(since) >= NO_PEERS_MS {
+                job.starved = true;
+                d.record.status = DownloadStatus::Stalled;
+                starved.push(id.clone());
+            }
+        }
+        for id in &starved {
+            tracing::info!(download = %id, "no peers for 5 minutes: the torrent gives up its slot");
+            self.mark(id);
+        }
+        !starved.is_empty()
     }
 
     /// Saves the torrent's info hashes when they change, and its upload with them.

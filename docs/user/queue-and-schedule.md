@@ -6,6 +6,8 @@ When your downloads run: how many at once, in what order, at which hours, and wh
 
 **Simultaneous downloads** (2 by default, up to 32) sets how many download at the same time. The others wait as **Queued** and start, in the list's order, as running ones finish. Paused downloads, torrents choosing their files and seeding torrents don't count.
 
+A torrent that finds no peers and gets no data for 5 minutes shows **Waiting for peers** and lets the next download have its place. It keeps looking for peers; when it finds some, it carries on if a place is free, or else waits as **Queued** at its place in the list, without stopping another download.
+
 - **The order:** **Move to top**, **up**, **down** and **bottom**, in the right-click menu or the toolbar, change which queued download starts next.
 - **Start new downloads at once** (on by default): off, new downloads wait in the queue until you start them. **Add paused** in the Add dialog does the same for one download.
 - **Speed:** a limit for all direct downloads together is in the same settings; torrents have their own, under BitTorrent. A download can have its own limit too ([Add a download](add-a-download.md#before-you-add)).
