@@ -8,9 +8,16 @@ const capabilities = fixture('capabilities.json') as Capabilities;
 const withSftp = addSftp(capabilities);
 
 describe('add download input parsing', () => {
-  it('splits pasted links on whitespace and removes duplicates', () => {
-    expect(splitLinks(' https://a.test/1\n\nhttps://b.test/2 https://a.test/1\r\n')).toEqual(['https://a.test/1', 'https://b.test/2']);
+  it('takes each pasted line as one link, trimmed, and removes duplicates', () => {
+    // #562 (PO decision): one link per line, so a line with spaces is one bad line, not several links.
+    expect(splitLinks(' https://a.test/1\n\nhttps://b.test/2\r\nhttps://a.test/1 \r\n')).toEqual(['https://a.test/1', 'https://b.test/2']);
+    expect(splitLinks('not a link at all\nhttps://a.test/1 https://b.test/2')).toEqual(['not a link at all', 'https://a.test/1 https://b.test/2']);
     expect(splitLinks('   ')).toEqual([]);
+  });
+
+  it('says to put one link on each line when a line holds a space', () => {
+    expect(linkProblem('https://a.test/1 https://b.test/2', withSftp)).toMatch(/one link on each line/);
+    expect(linkProblem('not a link at all', withSftp)).toMatch(/not a complete link/);
   });
 
   it('accepts supported schemes and rejects others, saying why', () => {

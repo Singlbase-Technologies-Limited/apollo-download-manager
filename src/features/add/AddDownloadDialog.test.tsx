@@ -61,6 +61,27 @@ beforeEach(() => {
 });
 
 describe('the Add download dialog', () => {
+  it('adds the good links, leaves a bad line out, and keeps it in the box', async () => {
+    // #562: one bad line no longer blocks the others; each line counts once.
+    const user = userEvent.setup();
+    const state = installFakeBackend();
+    renderApp();
+    const dialog = await openDialog(user);
+    const links = within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: 'Links' });
+    await paste(user, links, 'https://example.com/a.zip\nnot a link at all\nhttps://example.com/b.zip\nhttps://example.com/c.zip');
+    expect(await within(dialog).findByText(/^1 line can’t be added and is left out\. not a link at all: This is not a complete link/)).toBeTruthy();
+    const start = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Start download' });
+    expect(start.disabled).toBe(false);
+    await user.click(start);
+    await waitFor(() => { expect(requests(state)).toHaveLength(1); });
+    expect(requests(state)[0]?.links).toEqual(['https://example.com/a.zip', 'https://example.com/b.zip', 'https://example.com/c.zip']);
+    expect(await screen.findByText('3 downloads added')).toBeTruthy();
+    // The dialog stays open with only the bad line, so nothing is lost (PO decision).
+    expect(screen.getByRole('dialog', { name: 'Add download' })).toBeTruthy();
+    await waitFor(() => { expect(links.value).toBe('not a link at all'); });
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Start download' }).disabled).toBe(true);
+  });
+
   it('opens from the navigation and with Ctrl+N, and Cancel adds nothing', async () => {
     const user = userEvent.setup();
     const state = installFakeBackend();
