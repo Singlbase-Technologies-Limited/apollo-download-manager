@@ -477,9 +477,12 @@ mod tests {
         let id = "d-test-561";
         let mut parts = 0;
         for _ in 0..3 {
-            if k.save_trackers(id, &trackers()).is_err() {
-                eprintln!("the system keychain is unavailable here");
-                break;
+            if let Err(code) = k.save_trackers(id, &trackers()) {
+                // A Linux session without a Secret Service, as on CI: that is what is checked.
+                eprintln!("the system keychain is unavailable here: {code:?}");
+                assert_eq!(code, ErrorCode::KeychainUnavailable);
+                logins.join().unwrap();
+                return;
             }
             parts = parts.max(k.tracker_parts(id).unwrap().unwrap_or(0));
             k.delete_trackers(id).unwrap();
