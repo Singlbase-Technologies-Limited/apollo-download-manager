@@ -95,6 +95,12 @@ describe('download list logic', () => {
     expect(statusLabel(makeRecord({ status: 'queued', waitsUntil: null }), now)).toBe('Queued');
   });
 
+  it('says a download waits for a schedule that never opens, and where to change it (#593)', () => {
+    const never = makeRecord({ status: 'queued', waitsUntil: { reason: 'scheduleNeverOpens', at: null } });
+    expect(statusLabel(never, 0)).toBe('Schedule never opens');
+    expect(statusHelp(never, { maxConcurrent: 2 })).toBe('Waits for the schedule, which never opens. Change it in Settings, Queue and performance. Double-click for details.');
+  });
+
   describe('waiting for the network (#318)', () => {
     const waiting = makeRecord({ status: 'waitingForNetwork' });
 

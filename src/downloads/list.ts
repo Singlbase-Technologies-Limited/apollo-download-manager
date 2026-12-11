@@ -221,6 +221,7 @@ export function statusLabel(d: DownloadRecord, now: number, opts: { needsLogin?:
   }
   // Waiting for its own start time or for the schedule's window (#350).
   if (d.status === 'queued' && d.waitsUntil) {
+    if (d.waitsUntil.reason === 'scheduleNeverOpens') return 'Schedule never opens';
     const when = formatWhen(d.waitsUntil.at, new Date(now));
     return d.waitsUntil.reason === 'chosenTime' ? `Starts ${when}` : `Scheduled: ${when}`;
   }
@@ -244,6 +245,8 @@ export function statusHelp(d: DownloadRecord, opts: { needsLogin?: boolean; maxC
   switch (d.status) {
     case 'queued':
       if (d.waitsUntil?.reason === 'chosenTime') return `Waits for the start time you chose. ${DETAILS}`;
+      // #593 (PO decision): a schedule that never opens is said, never a silent "waits for its turn".
+      if (d.waitsUntil?.reason === 'scheduleNeverOpens') return `Waits for the schedule, which never opens. Change it in Settings, Queue and performance. ${DETAILS}`;
       if (d.waitsUntil?.reason === 'schedule') return `Waits for the schedule to allow downloads (Settings, Queue and performance). ${DETAILS}`;
       return opts.maxConcurrent
         ? `Waits for its turn: ${String(opts.maxConcurrent)} downloads run at once (Settings, Queue and performance). ${DETAILS}`
