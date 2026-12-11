@@ -44,7 +44,7 @@ A server may apply an encoding nobody asked for, such as a `.tar.gz` served with
 
 ### Expired links
 
-A `403` on any answer after the first fails with "The download link expired. Get a fresh link from the browser." (PO decision on #45: a message, with no new failure kind). GitHub's release-asset links answer `618 jwt:expired` instead, and get the same messages (#574). A `403` on the first answer keeps "The server denied access to the file. The link may have expired.", as it may be a real refusal.
+A `403` on any answer after the first fails with "The download link expired. Get a fresh link from the browser." (PO decision on #45: a message, with no new failure kind). GitHub's release-asset links answer `618 jwt:expired` instead, and get the same messages (#574). A `403` on the first answer keeps "The server denied access to the file. The link may have expired.", as it may be a real refusal. A mirror that answers `403` or `618`, when the download has several sources, is dropped with "This mirror refused the request (HTTP 403); its parts come from the other sources.", in the engine log too: the download goes on from the others, and a new link wouldn't help (#567).
 
 ### What can't be detected
 

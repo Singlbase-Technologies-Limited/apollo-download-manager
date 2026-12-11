@@ -89,6 +89,23 @@ pub(crate) fn later_status_failure(status: u16) -> Option<TransferError> {
     status_failure(status)
 }
 
+/// A mirror refusing its ranges with a `403` or `618` (#567): unlike the download's own link
+/// ([`later_status_failure`]), the download goes on from its other sources, and a new link for it
+/// wouldn't help, so the mirror is named as the one that refused.
+pub(crate) fn mirror_refused(error: TransferError) -> TransferError {
+    match error.http_status {
+        Some(status @ (403 | 618)) => TransferError::new(
+            FailureClass::Permanent,
+            Some(status),
+            &format!(
+                "This mirror refused the request (HTTP {status}); its parts come from the other \
+                 sources."
+            ),
+        ),
+        _ => error,
+    }
+}
+
 /// Whether `error` is a server refusing a link that may have expired: `401`, `403`, `404` or `410`
 /// (#565, PO decision), or GitHub's `618` (#574). A fresh link for the same file can continue the
 /// download, so the bytes a checkpoint recorded are kept for it.

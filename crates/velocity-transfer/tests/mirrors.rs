@@ -11,7 +11,7 @@ use velocity_core::domain::{FailureClass, Verification};
 use velocity_core::naming::PART_FILE_SUFFIX;
 use velocity_core::transfer::{Checksum, HashAlgorithm, PieceHashes};
 use velocity_curl::{CurlLoop, Libcurl, LoopOptions, RequestOptions};
-use velocity_test_http::{seeded_bytes, FileHeaders, ServerOptions, TestServer};
+use velocity_test_http::{seeded_bytes, FileHeaders, RangeMode, ServerOptions, TestServer};
 use velocity_transfer::download::{
     download_from, Cadence, Control, DiskOptions, DownloadError, DownloadOptions, DownloadReport,
     Expected, Target,
@@ -141,6 +141,31 @@ fn two_mirrors_one_missing_the_file_completes_from_the_other_and_drops_it() {
     assert!(matches!(bad.state, SourceState::Disabled(_)), "{bad:?}");
     assert_eq!(bad.bytes, 0);
     assert_eq!(source(&report, &urls[0]).bytes, data.len() as u64);
+}
+
+/// #567: a mirror that refuses its ranges is described as that mirror, not as the download's link
+/// having expired: the download goes on from the other sources, and a new link wouldn't help.
+#[test]
+fn a_mirror_that_answers_403_is_dropped_as_a_mirror_not_as_an_expired_link() {
+    let data = seeded_bytes(1 << 20, 57);
+    let good = serve(&data, ServerOptions::default());
+    let refusing = serve(
+        &data,
+        ServerOptions {
+            range_mode: RangeMode::Status(403),
+            ..ServerOptions::default()
+        },
+    );
+    let dir = Dir::new("mirror-403");
+    let urls = [good.url("f.bin"), refusing.url("f.bin")];
+    let report = run(&urls, &dir, &pieces(&data), &Control::default()).expect("it completes");
+    assert_eq!(hex(&std::fs::read(dir.file()).unwrap()), hex(&data));
+    let SourceState::Disabled(why) = &source(&report, &urls[1]).state else {
+        panic!("the mirror is dropped: {:?}", source(&report, &urls[1]));
+    };
+    assert!(why.contains("mirror refused"), "{why}");
+    assert!(why.contains("403"), "{why}");
+    assert!(!why.contains("expired"), "{why}");
 }
 
 #[test]
