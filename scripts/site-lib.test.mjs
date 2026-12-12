@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
-import { buildSite, guideAt, pickDownloads, pickGuideTag, renderBlocks, siteFiles, SITE_URL } from './site-lib.mjs';
+import { buildSite, guideAt, livePageVersion, pickDownloads, pickGuideTag, renderBlocks, siteFiles, SITE_URL, withRelease } from './site-lib.mjs';
 
 const release = (over = {}) => ({
   tag_name: 'v0.2.0',
@@ -326,5 +326,30 @@ describe('the online user guide follows the newest release (#549)', () => {
     expect(guideAt('v0.3.0', git)).toEqual({ 'README.md': 'text of v0.3.0:docs/user/README.md', 'resume.md': 'text of v0.3.0:docs/user/resume.md' });
     expect(calls[0]).toEqual(['ls-tree', '--name-only', 'v0.3.0', 'docs/user/']);
     expect(guideAt('v9.9.9', () => { throw new Error('fatal: not a valid object name'); })).toBeNull();
+  });
+});
+
+describe('a published release is on the website (#584, #573)', () => {
+  const v031 = release({ tag_name: 'v0.3.1', published_at: '2026-12-09T10:00:00Z' });
+  const v032 = release({ tag_name: 'v0.3.2', published_at: '2026-12-10T04:52:00Z' });
+
+  it('builds from the release that was published, even when the list doesn’t show it yet', () => {
+    // #573: 19 s after publishing, the releases list still lacked 0.3.2, and the site named 0.3.1.
+    expect(pickDownloads(withRelease([v031], v032))?.version).toBe('0.3.2');
+    expect(pickGuideTag(withRelease([v031], v032))).toBe('v0.3.2');
+    // A list that already has it, as a draft then: the published one replaces it, once.
+    const listed = withRelease([v031, { ...v032, draft: true }], v032);
+    expect(listed.filter((r) => r.tag_name === 'v0.3.2')).toEqual([v032]);
+  });
+
+  it('refuses a release that isn’t published, rather than build the previous one', () => {
+    expect(() => withRelease([v031], { ...v032, draft: true })).toThrow(/v0\.3\.2 isn’t published yet/);
+  });
+
+  it('reads the version the live download page names', () => {
+    const site = buildSite({ releases: [v031, v032] });
+    expect(livePageVersion(site['download/index.html'])).toBe('0.3.2');
+    expect(livePageVersion(buildSite({ releases: [] })['download/index.html'])).toBeNull();
+    expect(livePageVersion('<p class="lead">Version 0.3.1-rc.2, released 2026-12-01.</p>')).toBe('0.3.1-rc.2');
   });
 });

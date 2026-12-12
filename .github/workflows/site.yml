@@ -3,8 +3,11 @@
 #
 # - Pull requests: build only, with a read-only token, so a broken page or link fails the PR.
 # - main: build, then deploy. Only the deploy job may write to Pages.
-# - A published release: rebuild from main, so the download page names the new files and the user guide is the new
-#   release's (#549): the guide comes from the newest release's tag, everything else from main.
+# - A published release: starts this workflow again on main, with the release's tag (#584), so the deploy is main's,
+#   as every other one. That run waits until the API answers the release as published (#573), builds with it, so the
+#   download page names the new files and the user guide is the new release's (#549: the guide comes from the newest
+#   release's tag, everything else from main), and deploys.
+# - After each deploy, the live download page must name the version just built (#584).
 name: Website
 
 on:
@@ -15,6 +18,7 @@ on:
       - site/**
       - scripts/build-site.mjs
       - scripts/site-lib.mjs
+      - scripts/site-live.mjs
       - scripts/dev-site-lib.mjs
       - scripts/site-layout.mjs
       - src/components/BrandLogo.tsx
@@ -32,6 +36,7 @@ on:
       - site/**
       - scripts/build-site.mjs
       - scripts/site-lib.mjs
+      - scripts/site-live.mjs
       - scripts/dev-site-lib.mjs
       - scripts/site-layout.mjs
       - src/components/BrandLogo.tsx
@@ -45,6 +50,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: The release just published, such as v0.4.0; empty for the newest in the list
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -54,15 +64,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A release's event runs on its tag; the site is built and deployed by a run on main (#584): a deploy made under the
+  # tag reported success while Pages went on serving the one before.
+  on-main:
+    name: Rebuild the website on main for the release
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start this workflow on main with the release's tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: gh workflow run site.yml --repo "$REPO" --ref "$MAIN" -f "release_tag=$TAG"
+
   build:
     name: Build the website
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      version: ${{ steps.built.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # A release rebuilds main's site, not the tag's.
-          ref: ${{ github.event_name == 'release' && github.event.repository.default_branch || '' }}
           # The user guide is built from the newest release's tag (#549).
           fetch-tags: true
           persist-credentials: false
@@ -78,8 +107,38 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: gh api "repos/$REPO/releases?per_page=30" > "$RUNNER_TEMP/releases.json"
+      # Just after publishing, the list may not show the release yet (#573): it is read by its tag until it is
+      # published, for at most 2 minutes, and the run fails rather than build the version before.
+      - name: Fetch the release just published
+        if: inputs.release_tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if gh api "repos/$REPO/releases/tags/$TAG" > "$RUNNER_TEMP/release.json" 2> /dev/null \
+              && [ "$(jq -r .draft "$RUNNER_TEMP/release.json")" = false ]; then
+              echo "release $TAG is published"
+              exit 0
+            fi
+            echo "attempt $attempt: release $TAG isn't published yet"
+            sleep 10
+          done
+          echo "::error::release $TAG wasn't published after 2 minutes"
+          exit 1
       - name: Build the site
-        run: node scripts/build-site.mjs --releases "$RUNNER_TEMP/releases.json" --guide-from-release
+        env:
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          if [ -n "$TAG" ]; then
+            node scripts/build-site.mjs --releases "$RUNNER_TEMP/releases.json" --release "$RUNNER_TEMP/release.json" --guide-from-release
+          else
+            node scripts/build-site.mjs --releases "$RUNNER_TEMP/releases.json" --guide-from-release
+          fi
+      - id: built
+        name: The version the download page names
+        run: node scripts/site-live.mjs built site-out >> "$GITHUB_OUTPUT"
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -87,8 +146,8 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    # From main, or for a release (built from main above); never from another branch run by hand.
-    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    # From main only, a release's rebuild included (#584); never from another branch run by hand.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -101,3 +160,29 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+
+  live:
+    name: Check the live download page
+    # A deploy that reported success while the site kept the version before (#584) fails here.
+    if: needs.build.outputs.version != ''
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.12.0
+      - name: Install JavaScript dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: The live download page names the version just built
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: node scripts/site-live.mjs check "$PAGE_URL" "$VERSION"

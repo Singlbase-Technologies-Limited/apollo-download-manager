@@ -1,19 +1,22 @@
 #!/usr/bin/env node
-// `pnpm site [-- --releases <file>] [--guide-from-release]`: builds the product website (#353) into site-out/, which is
+// `pnpm site [-- --releases <file>] [--release <file>] [--guide-from-release]`: builds the product website (#353) into site-out/, which is
 // git-ignored. `--releases` is a JSON file of GitHub's releases API answer (the Pages workflow fetches it); without it
 // the download page points to the releases page. With it, the user guide comes from the newest release's tag (#549),
 // or from docs/user/ as it is now if that tag can't be read here; `--guide-from-release` (the workflow) makes that an
-// error instead. See docs/WEBSITE.md.
+// error instead. `--release` is the one release whose publishing started the build (#573), as the API answers for its tag:
+// it is added to the list, which may not show it yet, and must be published. See docs/WEBSITE.md.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildSite, guideAt, pickGuideTag, siteFiles } from './site-lib.mjs';
+import { buildSite, guideAt, pickGuideTag, siteFiles, withRelease } from './site-lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'site-out');
 const at = process.argv.indexOf('--releases');
-const releases = at > 0 ? JSON.parse(readFileSync(process.argv[at + 1], 'utf8')) : null;
+const listed = at > 0 ? JSON.parse(readFileSync(process.argv[at + 1], 'utf8')) : null;
+const one = process.argv.indexOf('--release');
+const releases = one > 0 ? withRelease(listed, JSON.parse(readFileSync(process.argv[one + 1], 'utf8'))) : listed;
 
 const tag = pickGuideTag(releases);
 const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 * 1024 * 1024 });

@@ -68,7 +68,7 @@ Check: `gh api $R/environments/release --jq '{can_admins_bypass, rules: [.protec
 | Setting | Value | State | Why |
 |---|---|---|---|
 | Pages | Source: GitHub Actions | **Not on yet**: the PO turns it on before the website's first deploy | The *Website* workflow deploys the product website ([WEBSITE.md](WEBSITE.md)) |
-| Environment `github-pages` | Deployments from `main` and from `v*` tags | Created by GitHub when Pages is turned on; the PO adds the `v*` tag rule | A published release rebuilds the site from a run that starts on its tag |
+| Environment `github-pages` | Deployments from `main` | Created by GitHub when Pages is turned on; its `v*` tag rule, added for releases, is no longer needed since #584 and may be removed by the PO | Every deploy runs on `main`, a published release's rebuild included ([WEBSITE.md](WEBSITE.md#publishing)) |
 
 Check: `gh api $R/pages --jq .build_type` → `workflow`.
 
