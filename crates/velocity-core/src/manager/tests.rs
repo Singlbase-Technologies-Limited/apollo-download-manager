@@ -5926,6 +5926,60 @@ mod adding {
     }
 
     #[test]
+    fn the_automatic_category_follows_the_name_the_server_sends() {
+        // #568 (PO decisions): the link's category until the server answers, then the server's
+        // name's; the file stays in the folder it started in. A chosen category or a typed name
+        // keeps what it had.
+        let link = "https://site.example/download/setup.zip";
+        // Adds `request`, does `then`, and has the server name the file `name`: its category.
+        let category =
+            |case: &str, request: AddRequest, then: &dyn Fn(&mut Manager, &str), name| {
+                let mut s = setup(case);
+                let id = added(&s.m.add_request(&request, T0).unwrap()[0].outcome);
+                s.m.pump(T0);
+                then(&mut s.m, &id);
+                s.m.pump(T0 + 1);
+                let before = s.m.get(&id).unwrap().clone();
+                s.direct.named(TransferId(1), name);
+                s.m.pump(T0 + 2);
+                let after = s.m.get(&id).unwrap();
+                assert_eq!(after.directory, before.directory, "{case}: not moved");
+                (before.category_id, after.category_id.clone())
+            };
+        let nothing = |_: &mut Manager, _: &str| {};
+        assert_eq!(
+            category("follows", links(&[link]), &nothing, "Setup-2.1.exe"),
+            (Some("compressed".to_owned()), Some("programs".to_owned()))
+        );
+        // A server name no category lists: none, not the link's.
+        assert_eq!(
+            category("unlisted", links(&[link]), &nothing, "setup.data"),
+            (Some("compressed".to_owned()), None)
+        );
+        // A category the user chose stays.
+        let chosen = AddRequest {
+            category_id: Some("music".to_owned()),
+            ..links(&[link])
+        };
+        assert_eq!(
+            category("chosen", chosen, &nothing, "Setup-2.1.exe")
+                .1
+                .as_deref(),
+            Some("music")
+        );
+        // So does one set after adding.
+        let set = |m: &mut Manager, id: &str| {
+            m.set_download_category(id, Some("documents")).unwrap();
+        };
+        assert_eq!(
+            category("set", links(&[link]), &set, "Setup-2.1.exe")
+                .1
+                .as_deref(),
+            Some("documents")
+        );
+    }
+
+    #[test]
     fn each_link_gets_its_own_result_in_the_order_given() {
         let mut s = setup("each");
         let results =

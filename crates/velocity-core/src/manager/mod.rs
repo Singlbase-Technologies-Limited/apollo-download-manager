@@ -61,6 +61,9 @@ struct Download {
     /// Its category changed while it ran (#366): it was paused, and moves to the category's
     /// folder and carries on once the engine has stopped it.
     move_when_paused: bool,
+    /// Its category was chosen for it from its name, and no name was typed (#568): a name the
+    /// server sends chooses it again. Not saved: after a restart the category stays.
+    category_follows_name: bool,
     /// When the engine's events last saved it; progress alone is saved at most every
     /// [`persist::PROGRESS_SAVE_MS`].
     saved_at_ms: Option<u64>,
@@ -460,6 +463,7 @@ impl Manager {
             cancelling: false,
             pausing: false,
             move_when_paused: false,
+            category_follows_name: false,
             saved_at_ms: None,
             needs_login: false,
             activity: activity::Tracker::default(),
@@ -1246,8 +1250,11 @@ impl Manager {
                     record.file_name = snapshot.file_name;
                 }
                 // The server named it: its automatic category, in the folder it started in
-                // (PO decision on #31).
-                if before.file_name.is_none() && record.category_id.is_none() {
+                // (PO decision on #31); also when it had the one the link's name gave (#568).
+                let unnamed = before.file_name.is_none() && record.category_id.is_none();
+                let renamed =
+                    download.category_follows_name && record.file_name != before.file_name;
+                if unnamed || renamed {
                     record.category_id =
                         categories::automatic(&self.database, record.file_name.as_deref());
                 }

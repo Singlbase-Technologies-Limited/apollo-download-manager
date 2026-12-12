@@ -286,6 +286,7 @@ impl Manager {
             cancelling: false,
             pausing: false,
             move_when_paused: false,
+            category_follows_name: false,
             saved_at_ms: None,
             needs_login: false,
             activity: super::activity::Tracker::default(),

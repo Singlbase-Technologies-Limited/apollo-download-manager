@@ -62,6 +62,11 @@ impl Manager {
         category_id: Option<&str>,
     ) -> Result<CategoryMove, ErrorCode> {
         let category_id = self.known_category(category_id)?;
+        // The user's choice: a name the server sends no longer changes it (#568).
+        self.downloads
+            .get_mut(id)
+            .ok_or(ErrorCode::NotFound)?
+            .category_follows_name = false;
         let d = self.downloads.get(id).ok_or(ErrorCode::NotFound)?;
         let mut record = d.record.clone();
         record.category_id = category_id;
