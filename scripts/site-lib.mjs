@@ -146,6 +146,26 @@ const newestRelease = (releases) =>
   (releases ?? []).filter((r) => !r.draft).sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)))[0] ?? null;
 
 /**
+ * `releases` with `published`, the release whose publishing started the build, in place of any copy of it (#573): just
+ * after publishing, GitHub's list of releases may not show it yet, and the site would name the one before. Throws when
+ * it is still a draft, so the run fails rather than build the previous version.
+ * @param {object[] | null} releases
+ * @param {object} published
+ */
+export function withRelease(releases, published) {
+  if (published.draft) throw new Error(`${String(published.tag_name)} isn’t published yet`);
+  return [...(releases ?? []).filter((r) => r.tag_name !== published.tag_name), published];
+}
+
+/**
+ * The version a download page's HTML names (#584), such as `0.3.2`; `null` when it names none.
+ * @param {string} html
+ */
+export function livePageVersion(html) {
+  return /<p class="lead">Version ([^,<\s]+),/.exec(html)?.[1] ?? null;
+}
+
+/**
  * The tag the online user guide is built from (#549): the newest published release's, the one the Download page
  * offers, so the guide describes the version people can download; `null` without one.
  * @param {object[] | null} releases
