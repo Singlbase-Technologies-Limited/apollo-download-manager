@@ -1,4 +1,4 @@
-//! "Open file" and "Open folder" (#61), and the feedback page (#363): the manager says what to
+//! "Open file" and "Open folder" (#61), the feedback page (#363) and Discussions (#476): the manager says what to
 //! open, or the address is fixed here, and the system's own program opens it, started with an
 //! argument list and never through a shell (PO decision on #61).
 
@@ -46,6 +46,17 @@ const FEEDBACK_PAGE: &str =
 #[tauri::command]
 pub async fn open_feedback_page() -> Result<(), ErrorCode> {
     run(opener(Target::Address(FEEDBACK_PAGE)))
+}
+
+/// Where questions go (#476, PO decision on #461): the repository's Discussions, so issues stay for
+/// bugs and feature requests. Fixed here, as the feedback page.
+const DISCUSSIONS_PAGE: &str =
+    "https://github.com/Singlbase-Technologies-Limited/apollo-download-manager/discussions";
+
+/// Opens Discussions in the default browser. It sends nothing itself: no telemetry (AGENTS.md).
+#[tauri::command]
+pub async fn open_discussions_page() -> Result<(), ErrorCode> {
+    run(opener(Target::Address(DISCUSSIONS_PAGE)))
 }
 
 /// What the system's program is asked to do.
@@ -167,6 +178,18 @@ mod tests {
             opener(Target::Select(path)).args,
             vec![OsString::from("/home/me/Downloads")]
         );
+    }
+
+    /// #476: a question opens the repository's Discussions, fixed, as one argument.
+    #[test]
+    fn the_discussions_page_is_one_fixed_https_address_given_as_one_argument() {
+        assert_eq!(
+            DISCUSSIONS_PAGE,
+            "https://github.com/Singlbase-Technologies-Limited/apollo-download-manager/discussions"
+        );
+        let o = opener(Target::Address(DISCUSSIONS_PAGE));
+        assert_eq!(o.args, vec![OsString::from(DISCUSSIONS_PAGE)]);
+        assert_eq!(o.raw, None);
     }
 
     /// #363: Feedback opens one fixed page in the browser, as one argument, never a shell's.

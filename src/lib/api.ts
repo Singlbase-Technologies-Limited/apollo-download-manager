@@ -199,6 +199,8 @@ export const api = {
   openFolder: (id: string) => call('open_download_folder', { id }, nothing),
   /** The feedback page in the browser (#363): a fixed address, nothing sent. */
   openFeedbackPage: () => call('open_feedback_page', {}, nothing),
+  /** The repository's Discussions in the browser, for a question (#476): a fixed address, nothing sent. */
+  openDiscussionsPage: () => call('open_discussions_page', {}, nothing),
   // Torrents (#63).
   /** What adding the `.torrent` file at `path` would add. */
   previewTorrent: (path: string) => call('preview_torrent_file', { path }, TorrentPreviewSchema),

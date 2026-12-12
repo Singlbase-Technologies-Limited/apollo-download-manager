@@ -86,6 +86,21 @@ Check: `gh api $R/pages --jq .build_type` → `workflow`.
 
 Source: [GitHub security features](https://docs.github.com/en/code-security/getting-started/github-security-features). What Apollo Download Manager does with an advisory is in [SECURITY.md](SECURITY_SUPPLY_CHAIN.md#dependency-advisories-75).
 
+## Discussions
+
+On, for questions and ideas; issues are for bugs and feature requests (#476). The app's **Ask a question…**, the issue chooser, the README and the website point there.
+
+| Category | Answers can be marked | Use |
+|---|---|---|
+| Announcements | No | Releases and news |
+| General | No | Anything else |
+| Ideas | No | Ideas to talk through before they become a feature request |
+| Polls | No | Questions to users |
+| Q&A | Yes | Questions about using the app |
+| Show and tell | No | What people made with it |
+
+Checked on 2026-12-12 with `gh api graphql -f query='{repository(owner:"Singlbase-Technologies-Limited",name:"apollo-download-manager"){hasDiscussionsEnabled discussionCategories(first:20){nodes{name isAnswerable}}}}'`. These are GitHub's default categories; changing them is the PO's.
+
 ## When something changes
 
 - **The PO changes a setting:** update its row and the date checked, and note the issue or decision.

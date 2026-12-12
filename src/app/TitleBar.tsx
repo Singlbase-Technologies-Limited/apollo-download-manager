@@ -1,4 +1,4 @@
-import { BookOpen, Compass, Copy, HelpCircle, Lightbulb, Info, MessageSquare, Minus, ScrollText, Settings, Square, X } from 'lucide-react';
+import { BookOpen, Compass, Copy, HelpCircle, Lightbulb, Info, MessageSquare, MessagesSquare, Minus, ScrollText, Settings, Square, X } from 'lucide-react';
 import { useTipStore } from '../features/tips/tips';
 import { toast } from 'sonner';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
@@ -51,6 +51,9 @@ function AppButtons({ app }: { app: AppInfo }) {
   const feedback = () => {
     api.openFeedbackPage().catch((e: unknown) => { toast.error(`The feedback page couldn’t be opened: ${toApiError(e).message}`); });
   };
+  const question = () => {
+    api.openDiscussionsPage().catch((e: unknown) => { toast.error(`Discussions couldn’t be opened: ${toApiError(e).message}`); });
+  };
   const iconButton = 'flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-fg/10 hover:text-fg data-[state=open]:bg-accent-soft data-[state=open]:text-accent';
   return (
     <div className="mr-1.5 flex items-center gap-0.5">
@@ -69,6 +72,8 @@ function AppButtons({ app }: { app: AppInfo }) {
           // Every tip, dismissed ones too (#460).
           { label: 'Tips', icon: <Lightbulb />, onSelect: openTips },
           { label: 'What’s new', icon: <ScrollText />, onSelect: () => { setWhatsNew(true); } },
+          // Questions to Discussions, bugs and requests to the feedback page (#476).
+          { label: 'Ask a question…', icon: <MessagesSquare />, onSelect: question },
           { label: 'Send feedback…', icon: <MessageSquare />, onSelect: feedback },
           'separator',
           { label: 'About Apollo DM', icon: <Info />, onSelect: () => { openSettings('about'); } },

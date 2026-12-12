@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Ask a question
+    url: https://github.com/Singlbase-Technologies-Limited/apollo-download-manager/discussions
+    about: Questions and ideas go to Discussions; issues are for bugs and feature requests.
   - name: Report a security problem
     url: https://github.com/Singlbase-Technologies-Limited/apollo-download-manager/security/advisories/new
     about: Privately, never in a public issue (SECURITY.md).

@@ -74,7 +74,7 @@ The full setup for Windows and Linux is in [docs/DEVELOPMENT.md](docs/DEVELOPMEN
 
 Work is planned as issues on the [project board](https://github.com/orgs/Singlbase-Technologies-Limited/projects/4). Start with [CONTRIBUTING.md](CONTRIBUTING.md). Contributors agree to the [Contributor Licence Agreement](CLA.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). The rules for contributors and AI agents are in [AGENTS.md](AGENTS.md).
 
-**Security problems:** please report them privately, as [SECURITY.md](SECURITY.md) describes. **Help:** see [SUPPORT.md](SUPPORT.md).
+**Security problems:** please report them privately, as [SECURITY.md](SECURITY.md) describes. **Help:** ask questions in [Discussions](https://github.com/Singlbase-Technologies-Limited/apollo-download-manager/discussions), and report bugs and request features in [Issues](https://github.com/Singlbase-Technologies-Limited/apollo-download-manager/issues/new/choose); more in [SUPPORT.md](SUPPORT.md).
 
 ## Licence
 

@@ -297,6 +297,7 @@ export function installFakeBackend(over: Partial<FakeState> = {}): FakeState {
         case 'set_download_speed_limit':
         case 'open_download_folder':
         case 'open_feedback_page':
+        case 'open_discussions_page':
           return null;
         case 'set_download_category':
           return state.categoryMove(args as { id: string; categoryId: string | null });

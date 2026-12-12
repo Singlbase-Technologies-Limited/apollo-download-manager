@@ -71,6 +71,18 @@ describe('the title bar', () => {
     expect(callsOf(state, 'open_feedback_page')[0]?.args).toEqual({});
   });
 
+  it('opens Discussions in the browser for a question, and sends nothing itself (#476)', async () => {
+    const state = installFakeBackend({ snapshot: emptySnapshot() });
+    const user = userEvent.setup();
+    render(<App client={createQueryClient()} />);
+    await screen.findByText('No downloads yet');
+    await user.click(within(await banner()).getByRole('button', { name: 'Help' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Ask a question…' }));
+    expect(callsOf(state, 'open_discussions_page')).toHaveLength(1);
+    expect(callsOf(state, 'open_discussions_page')[0]?.args).toEqual({});
+    expect(callsOf(state, 'open_feedback_page')).toHaveLength(0);
+  });
+
   it('opens About in Settings', async () => {
     installFakeBackend({ snapshot: emptySnapshot() });
     const user = userEvent.setup();
