@@ -365,6 +365,13 @@ impl Ramp {
             }
             return;
         }
+        // A count measured that reaches the limit: any count would, so it goes to the one the
+        // limit needs (#602). Not only the first: a stall in the first count's windows (#557)
+        // would otherwise leave the ramp one connection at a time, each reaching the limit.
+        if reached && self.target > 1 {
+            self.jump(1);
+            return;
+        }
         match self.base {
             Some(base) if self.judging => {
                 let loss = if base > 0.0 {
@@ -390,12 +397,6 @@ impl Ramp {
                 }
                 self.doubted = false;
                 self.base = Some(base.max(mean));
-            }
-            // The first count measured reaches the limit: any count would, so it goes to the
-            // one the limit needs (#602).
-            _ if reached && self.target > 1 && self.probing.is_none() => {
-                self.jump(1);
-                return;
             }
             // The first count measured: the speed to keep.
             _ => self.base = Some(mean),
@@ -724,6 +725,28 @@ mod tests {
         assert_eq!(targets, [8, 8, 1, 1, 1, 1, 1, 1]);
         assert!(ramp.settled());
         assert_eq!((ramp.target(), ramp.why(8)), (1, Some(Tuning::SpeedLimit)));
+    }
+
+    #[test]
+    fn under_a_limit_a_stall_in_the_first_measured_window_still_goes_to_one_connection() {
+        // #557: on CI's Windows runner the disk stalls for about a second at a time (run
+        // 48059252852). A stall in the first window measured with all 8 brought their mean below
+        // the limit, and the ramp went one connection at a time, judging each against that slow
+        // mean: past the test's 40 s. The limit was reached in the window after the stall.
+        let (mut ramp, mut clock) = start_limited(1_000_000);
+        let targets = run(
+            &mut ramp,
+            &mut clock,
+            10,
+            8,
+            in_window(2, 0.25, |_| 1_000_000),
+        );
+        assert!(ramp.settled(), "{targets:?}");
+        assert_eq!(
+            (ramp.target(), ramp.why(8)),
+            (1, Some(Tuning::SpeedLimit)),
+            "{targets:?}"
+        );
     }
 
     #[test]
