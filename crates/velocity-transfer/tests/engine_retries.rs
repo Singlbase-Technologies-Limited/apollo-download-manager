@@ -23,6 +23,7 @@ const WAIT: Duration = Duration::from_secs(30);
 const FAST: RetryPolicy = RetryPolicy {
     first_wait: Duration::from_millis(50),
     max_wait: Duration::from_millis(200),
+    first_throttled_wait: Duration::from_millis(100),
     throttled_wait: Duration::from_millis(100),
     max_retry_after: Duration::from_secs(600),
     failures_in_a_row: 5,
