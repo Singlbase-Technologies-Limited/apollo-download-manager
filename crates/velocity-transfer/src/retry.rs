@@ -4,8 +4,9 @@
 //!
 //! - **Inside a download:** a failed request is retried under a new lease after an exponential
 //!   wait with full jitter (a random wait between zero and the doubled value). A server that
-//!   throttles is given at least what it asks for in `Retry-After`, and at least
-//!   [`RetryPolicy::throttled_wait`] when it doesn't say.
+//!   throttles is given at least what it asks for in `Retry-After`. When it doesn't say, the wait
+//!   starts at [`RetryPolicy::first_throttled_wait`] and doubles up to
+//!   [`RetryPolicy::throttled_wait`] (#652).
 //! - **Bounded:** a download gives up after [`RetryPolicy::failures_in_a_row`] failures with no new
 //!   byte in between. A permanent failure is never retried.
 //! - **The whole download:** one that still fails is started again, at most
@@ -22,7 +23,11 @@ pub struct RetryPolicy {
     pub first_wait: Duration,
     /// The longest wait after a transient failure.
     pub max_wait: Duration,
-    /// The least wait after a `429` or `503` that gives no `Retry-After`.
+    /// The wait after a first `429` or `503` that gives no `Retry-After`, doubled after each
+    /// one in a row up to [`Self::throttled_wait`] (#652).
+    pub first_throttled_wait: Duration,
+    /// The longest wait after a `429` or `503` that gives no `Retry-After`, and the first wait
+    /// before trying a server again that refuses this computer after throttling it (#247).
     pub throttled_wait: Duration,
     /// The longest `Retry-After` honoured; a longer one is cut to this.
     pub max_retry_after: Duration,
@@ -55,6 +60,10 @@ impl RetryPolicy {
     pub const DEFAULT: RetryPolicy = RetryPolicy {
         first_wait: Duration::from_secs(1),
         max_wait: Duration::from_secs(60),
+        // A server that caps transfers at once frees a place in seconds; one that blocks quick
+        // refusals (proof.ovh.net: 6 to 9 in a few seconds, #247) sees 4 in 75 s (PO decision on
+        // #652).
+        first_throttled_wait: Duration::from_secs(5),
         throttled_wait: Duration::from_secs(60),
         max_retry_after: Duration::from_secs(600),
         failures_in_a_row: 5,
@@ -89,7 +98,10 @@ impl RetryPolicy {
         let jittered = Duration::from_nanos(rng.u64(..=bound.as_nanos() as u64));
         Some(match class {
             FailureClass::Throttled => retry_after
-                .map_or(self.throttled_wait, |asked| asked.min(self.max_retry_after))
+                .map_or_else(
+                    || doubled(self.first_throttled_wait, failures).min(self.throttled_wait),
+                    |asked| asked.min(self.max_retry_after),
+                )
                 .max(jittered),
             _ => jittered,
         })
@@ -256,11 +268,33 @@ mod tests {
             let wait = P.wait(Throttled, 1, Some(asked), &mut rng).unwrap();
             assert!(wait >= asked, "seed {seed}: {wait:?}");
             let wait = P.wait(Throttled, 1, None, &mut rng).unwrap();
-            assert!(wait >= P.throttled_wait, "seed {seed}: {wait:?}");
+            assert!(wait >= P.first_throttled_wait, "seed {seed}: {wait:?}");
             let wait = P
                 .wait(Throttled, 1, Some(Duration::from_secs(86_400)), &mut rng)
                 .unwrap();
             assert_eq!(wait, P.max_retry_after, "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn a_throttle_that_names_no_wait_starts_short_and_doubles_to_a_minute() {
+        // #652 (PO decision): a 429 with no Retry-After from a server that only caps transfers at
+        // once cost a 100 MB download 60 s. Now 5 s, then 10, 20 and 40, never past 60.
+        let (mut rng, seed) = rng();
+        let p = RetryPolicy {
+            failures_in_a_row: 10,
+            ..P
+        };
+        // The jitter after failure n is at most 2^(n-1) s, always less than this wait.
+        for (failures, secs) in [(1, 5), (2, 10), (3, 20), (4, 40), (5, 60), (9, 60)] {
+            for _ in 0..200 {
+                let wait = p.wait(Throttled, failures, None, &mut rng).unwrap();
+                assert_eq!(
+                    wait,
+                    Duration::from_secs(secs),
+                    "seed {seed}, failure {failures}"
+                );
+            }
         }
     }
 
