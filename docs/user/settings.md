@@ -4,7 +4,7 @@ Open **Settings** with the gear in the title bar, beside the window buttons, or 
 
 See also, for developers: [where each setting is stored, and its bounds](../SETTINGS.md).
 
-The **?** beside the gear has **What’s new**, which shows what changed in this version and the ones before, from the release notes the app carries with it, **Send feedback…**, which opens the project’s issue page in your browser (Apollo Download Manager sends nothing itself), and **About Apollo DM**, which opens About and diagnostics.
+The **?** beside the gear has **What’s new**, which shows what changed in this version and the ones before, from the release notes the app carries with it, **Ask a question…**, which opens the project’s Discussions in your browser, **Send feedback…**, which opens the project’s issue page for a bug or a feature request (Apollo Download Manager sends nothing itself in either case), and **About Apollo DM**, which opens About and diagnostics.
 
 - **Every change is saved and applies at once;** no setting needs a restart. The screen says "Saving…", then "Saved", or why a value was refused, and shows what is saved.
 - **Numbers** are saved when you leave the field or press Enter, and brought within their limits.

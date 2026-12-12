@@ -138,6 +138,7 @@ pub fn run() {
             opening::open_download_file,
             opening::open_download_folder,
             opening::open_feedback_page,
+            opening::open_discussions_page,
             adding::add_downloads,
             adding::get_capabilities,
             adding::choose_torrents,
