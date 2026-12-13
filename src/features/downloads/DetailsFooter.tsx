@@ -1,4 +1,4 @@
-import { Copy, FileSearch, FolderOpen, Link2, ListChecks, MoreHorizontal, Server, Pause, Play, Radio, RotateCcw, SlidersHorizontal, UploadCloud, X } from 'lucide-react';
+import { Copy, FileSearch, FolderOpen, Globe, Link2, ListChecks, MoreHorizontal, Server, Pause, Play, Radio, RotateCcw, SlidersHorizontal, UploadCloud, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { DropdownMenu, type MenuSpec } from '../../components/Menu';
@@ -21,6 +21,8 @@ function mainAction(d: DownloadRecord, actions: DownloadActions, chooseFiles: (i
   const confirm = d.status === 'failed' ? d.error?.confirm : null;
   // The user's answer, for this download only (#67): a plain retry would only stop at the same place.
   if (confirm) return { label: confirm.kind === 'insecureRedirect' ? 'Continue over http' : 'Download anyway', icon: <RotateCcw />, run: () => void actions.allow(d.id, confirm.kind) };
+  // The server sent its sign-in page instead of the file (#657): retrying would only fetch it again; the browser has the sign-in.
+  if (d.status === 'failed' && d.error?.signInPage === true) return { label: 'Open in browser', icon: <Globe />, run: () => void actions.openLink(d.id) };
   if (d.status === 'choosingFiles') return { label: 'Choose files…', icon: <ListChecks />, run: () => { chooseFiles(d.id); } };
   if (can.retry) return { label: 'Retry', icon: <RotateCcw />, run: () => void actions.retry([d.id]) };
   if (can.resume) return { label: 'Resume', icon: <Play />, run: () => void actions.resume([d.id]) };

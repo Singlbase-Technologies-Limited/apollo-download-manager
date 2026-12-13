@@ -239,7 +239,7 @@ describe('the Add download dialog', () => {
         { source: request.links[0] ?? '', outcome: { kind: 'failed', code: 'UNSUPPORTED_SCHEME' } },
         {
           source: request.links[1] ?? '',
-          outcome: { kind: 'notFetched', error: { class: 'permanent', httpStatus: 404, message: 'Not found', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false } },
+          outcome: { kind: 'notFetched', error: { class: 'permanent', httpStatus: 404, message: 'Not found', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false, signInPage: false } },
         },
       ],
     });
@@ -376,7 +376,7 @@ describe('the Add download dialog', () => {
     await waitFor(() => { expect(screen.queryByRole('dialog', { name: 'Add download' })).toBeNull(); });
     const added = record({ id: 'd-100', kind: 'sftp', fileName: 'a.tar', status: 'downloading' });
     await act(() => emit('downloads-snapshot', { ...emptySnapshot(), downloads: [added] }));
-    const keyError = { class: 'permanent' as const, httpStatus: null, message: 'The SSH key couldn’t be opened. Check the key passphrase, and that the file is a private key.', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: true };
+    const keyError = { class: 'permanent' as const, httpStatus: null, message: 'The SSH key couldn’t be opened. Check the key passphrase, and that the file is a private key.', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: true, signInPage: false };
     await act(() => emit('downloads-snapshot', { ...emptySnapshot(), downloads: [{ ...added, status: 'failed', error: keyError }] }));
     const login = await screen.findByRole('dialog', { name: 'Log in to download' });
     expect(within(login).getByLabelText<HTMLInputElement>('User name').value).toBe('me');
@@ -693,6 +693,8 @@ describe('torrents', () => {
     await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Start download' }));
     await waitFor(() => { expect(requests(state)).toHaveLength(1); });
     expect(requests(state)[0]).toMatchObject({ links: ['https://example.com/files/archive.zip'], referrer: 'https://example.com/page', fromBrowser: true });
+    // What the browser said the file is, so a web page instead fails it (#657).
+    expect(requests(state)[0]).toMatchObject({ browserType: 'application/zip' });
     // Counted towards the tip to skip this dialog, which the 3rd asks for (#546).
     await waitFor(() => { expect(useTipStore.getState().browserLinks).toBe(1); });
   });
@@ -725,7 +727,7 @@ describe('torrents', () => {
     await user.type(links, 'https://example.com/typed.zip');
     await user.click(within(dialog).getByRole('button', { name: 'Start download' }));
     await waitFor(() => { expect(requests(state)).toHaveLength(1); });
-    expect(requests(state)[0]).toMatchObject({ links: ['https://example.com/typed.zip'], fromBrowser: false });
+    expect(requests(state)[0]).toMatchObject({ links: ['https://example.com/typed.zip'], fromBrowser: false, browserType: null });
   });
 
   it('ignores a browser request that isn’t one', async () => {
@@ -770,7 +772,7 @@ describe('the SFTP host key', () => {
         retryable: false,
         hostKey: { host: 'files.example', port: 2222, fingerprint: 'SHA256:abc123', pinned },
         confirm: null,
-        noNetwork: false, detail: null, loginRequired: false,
+        noNetwork: false, detail: null, loginRequired: false, signInPage: false,
       },
     });
 

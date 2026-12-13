@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 /** Must equal `velocity_core::COMMAND_API_VERSION`; the app refuses to start on a mismatch. */
-export const COMMAND_API_VERSION = 49;
+export const COMMAND_API_VERSION = 50;
 
 const bytes = z.number().int().nonnegative();
 
@@ -66,6 +66,8 @@ export const TransferErrorSchema = z.strictObject({
   detail: z.string().nullable(),
   /** The server refused the login (#249), or the SSH key couldn't be opened (#592): the window asks for another. */
   loginRequired: z.boolean(),
+  /** The server sent a web page instead of the file the browser saw (#657): the window offers to open the link in the browser. */
+  signInPage: z.boolean(),
 });
 export type TransferError = z.infer<typeof TransferErrorSchema>;
 
@@ -441,6 +443,8 @@ export const AddRequestSchema = z.strictObject({
   endsFirst: z.boolean(),
   /** The browser extension sent the links (#65): a link that reaches this computer or a private network waits for the user (#67). */
   fromBrowser: z.boolean(),
+  /** What the browser said the link is (#657): a web page the server sends instead fails the download. */
+  browserType: z.string().nullable(),
   /** Its own start time, local `YYYY-MM-DDTHH:MM` (#350); `null` to start as usual. */
   startAt: z.string().nullable(),
   /** Mirrors the user chose for the request's one link (#324), at most 8. */

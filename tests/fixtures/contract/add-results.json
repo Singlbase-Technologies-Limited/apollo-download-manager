@@ -70,7 +70,8 @@
         "loginRequired": false,
         "message": "Not found",
         "noNetwork": false,
-        "retryable": false
+        "retryable": false,
+        "signInPage": false
       },
       "kind": "notFetched"
     },

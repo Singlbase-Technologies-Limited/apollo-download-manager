@@ -1,5 +1,6 @@
 {
   "allowDuplicate": true,
+  "browserType": "application/zip",
   "categoryId": "compressed",
   "checksum": {
     "algorithm": "sha256",

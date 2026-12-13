@@ -50,7 +50,7 @@ const broken = makeRecord({
   fileName: 'broken.iso',
   status: 'failed',
   createdAtMs: 3,
-  error: { class: 'permanent', httpStatus: 404, message: 'The file was not found on the server (HTTP 404).', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false },
+  error: { class: 'permanent', httpStatus: 404, message: 'The file was not found on the server (HTTP 404).', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false, signInPage: false },
 });
 const done = makeRecord({ id: 'd', fileName: 'setup.exe', status: 'completed', createdAtMs: 4, completedAtMs: 5, verification: 'notVerified' });
 const album = makeRecord({
@@ -126,7 +126,7 @@ describe('the details panel (V1)', () => {
       fileName: 'test-50mb.bin',
       status: 'failed',
       createdAtMs: 7,
-      error: { class: 'permanent', httpStatus: null, message: `The server's identity isn't confirmed yet. Check that its host key fingerprint is ${fingerprint}, then trust it to continue.`, retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false },
+      error: { class: 'permanent', httpStatus: null, message: `The server's identity isn't confirmed yet. Check that its host key fingerprint is ${fingerprint}, then trust it to continue.`, retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false, signInPage: false },
     });
     installFakeBackend({ snapshot: withDownloads([host]) });
     const user = userEvent.setup();
@@ -162,7 +162,7 @@ describe('the details panel (V1)', () => {
       fileName: 'test-50mb.bin',
       status: 'failed',
       createdAtMs: 7,
-      error: { class: failureClass, httpStatus: null, message: 'The server name could not be resolved.', retryable, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false },
+      error: { class: failureClass, httpStatus: null, message: 'The server name could not be resolved.', retryable, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false, signInPage: false },
     });
     installFakeBackend({ snapshot: withDownloads([failed]) });
     const user = userEvent.setup();
@@ -189,6 +189,7 @@ describe('the details panel (V1)', () => {
       noNetwork: false,
       detail: 'libcurl error 60: SSL certificate problem: certificate has expired',
       loginRequired: false,
+      signInPage: false,
     },
   });
 
@@ -217,6 +218,31 @@ describe('the details panel (V1)', () => {
     await user.click(within(alert).getByRole('button', { name: 'Copy technical details' }));
     // user-event gives the page a clipboard of its own; it holds what was copied.
     expect(await navigator.clipboard.readText()).toBe('libcurl error 60: SSL certificate problem: certificate has expired');
+  });
+
+  // #657: the server sent its sign-in page instead of the file the browser saw; the browser has the sign-in.
+  it('offers to open a link that needs a sign-in in the browser, and only then', async () => {
+    const signIn = makeRecord({
+      id: 's',
+      fileName: 'identifier',
+      sourceUrl: 'https://drive.usercontent.google.com/download?id=abc',
+      status: 'failed',
+      createdAtMs: 9,
+      error: { class: 'permanent', httpStatus: null, retryable: false, hostKey: null, confirm: null, noNetwork: false, loginRequired: false, message: 'This link needs you to be signed in: the server sent a web page instead of the file. Download it in the browser.', detail: null, signInPage: true },
+    });
+    const state = installFakeBackend({ snapshot: withDownloads([signIn, expired]) });
+    const user = userEvent.setup();
+    renderApp();
+    await user.dblClick(await rowFor('identifier'));
+    const footer = () => within(screen.getByRole('complementary', { name: 'Download details' })).getByRole('group', { name: 'Actions for this download' });
+    await panel();
+    // Retrying would only fetch the sign-in page again.
+    expect(within(footer()).queryByRole('button', { name: 'Retry' })).toBeNull();
+    await user.click(within(footer()).getByRole('button', { name: 'Open in browser' }));
+    expect(callsOf(state, 'open_download_link').map((c) => c.args)).toEqual([{ id: 's' }]);
+    await user.dblClick(await rowFor('dataset.tar.gz'));
+    await waitFor(() => { expect(heading(screen.getByRole('complementary', { name: 'Download details' }))).toContain('dataset'); });
+    expect(within(footer()).queryByRole('button', { name: 'Open in browser' })).toBeNull();
   });
 
   it('offers no technical details when there are none', async () => {

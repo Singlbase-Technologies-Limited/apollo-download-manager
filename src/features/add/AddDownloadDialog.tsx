@@ -229,6 +229,8 @@ function AddForm({ prefill, defaults, onClose }: { prefill: AddPrefill | null; d
     endsFirst: torrentMode && endsFirst,
     // The browser's link, unchanged, waits for the user at a local address; one typed or pasted here doesn't (#67, ADR-0006).
     fromBrowser: prefill?.fromBrowser !== undefined && text.trim() === (prefill.links ?? '').trim(),
+    // What the browser said that link is, so a web page the server sends instead fails it (#657).
+    browserType: prefill?.fromBrowser !== undefined && text.trim() === (prefill.links ?? '').trim() ? prefill.fromBrowser.mime : null,
     startAt: startAtOn ? startAt : null,
     mirrors: mirrorLink !== undefined ? mirrors : [],
     ...over,

@@ -64,6 +64,9 @@ struct Download {
     /// Its category was chosen for it from its name, and no name was typed (#568): a name the
     /// server sends chooses it again. Not saved: after a restart the category stays.
     category_follows_name: bool,
+    /// What the browser said the link is, its media type (#657): a web page from the server
+    /// instead fails the download once it completes. Not saved: after a restart it isn't checked.
+    browser_type: Option<String>,
     /// When the engine's events last saved it; progress alone is saved at most every
     /// [`persist::PROGRESS_SAVE_MS`].
     saved_at_ms: Option<u64>,
@@ -464,6 +467,7 @@ impl Manager {
             pausing: false,
             move_when_paused: false,
             category_follows_name: false,
+            browser_type: None,
             saved_at_ms: None,
             needs_login: false,
             activity: activity::Tracker::default(),
@@ -855,6 +859,9 @@ impl Manager {
             }
         }
         for id in std::mem::take(&mut self.just_completed) {
+            if self.refuse_web_page(&id) {
+                continue;
+            }
             self.follow_metalink(&id, now_ms);
             self.follow_torrent(&id, now_ms);
         }
@@ -869,6 +876,63 @@ impl Manager {
             download.note(now_ms);
         }
         applied
+    }
+
+    /// Fails a completed download from the browser that is a web page the browser didn't expect
+    /// (#657): the browser said the link is a file, and the server sent `text/html` instead,
+    /// most often its sign-in page, as Apollo Download Manager never has the browser's sign-in.
+    /// The page is deleted: it is the download's own file. A file named as a web page is kept.
+    /// Returns whether it failed.
+    fn refuse_web_page(&mut self, id: &str) -> bool {
+        let Some(download) = self.downloads.get(id) else {
+            return false;
+        };
+        let is_page = |t: &str| {
+            let t = t.trim().to_ascii_lowercase();
+            t == "text/html" || t == "application/xhtml+xml"
+        };
+        let expected_file = download
+            .browser_type
+            .as_deref()
+            .is_some_and(|t| !is_page(t));
+        let sent_page = download
+            .direct()
+            .and_then(|job| job.content_type.as_deref())
+            .is_some_and(is_page);
+        let named_page = download
+            .record
+            .file_name
+            .as_deref()
+            .and_then(crate::naming::extension_of)
+            .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "html" | "htm" | "xhtml"));
+        if download.record.status != DownloadStatus::Completed
+            || !expected_file
+            || !sent_page
+            || named_page
+        {
+            return false;
+        }
+        // One that can't be deleted, or isn't its own, stays, and the details say so.
+        let kept = finished::delete_own_files(download, false, true)
+            .first()
+            .map(|(path, why)| format!("The page was kept at {}: {why:?}.", path.display()));
+        let Some(download) = self.downloads.get_mut(id) else {
+            return false;
+        };
+        let record = &mut download.record;
+        record.status = DownloadStatus::Failed;
+        record.completed_at_ms = None;
+        record.verification = None;
+        let mut error = TransferError::new(
+            FailureClass::Permanent,
+            None,
+            "This link needs you to be signed in: the server sent a web page instead of the file. Download it in the browser.",
+        );
+        error.sign_in_page = true;
+        error.detail = kept;
+        record.error = Some(error);
+        self.unsaved.insert(id.to_owned());
+        true
     }
 
     /// Follows a completed download that is a Metalink file, as aria2's `follow-metalink` did for

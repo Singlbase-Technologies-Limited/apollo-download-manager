@@ -15,7 +15,8 @@
         "loginRequired": false,
         "message": "Service unavailable",
         "noNetwork": false,
-        "retryable": true
+        "retryable": true,
+        "signInPage": false
       },
       "fileCount": null,
       "fileName": "archive.zip",

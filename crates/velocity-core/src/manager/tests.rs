@@ -6320,6 +6320,134 @@ mod adding {
         assert_eq!(s.torrents.spec(TorrentId(1)).directory, s.dir);
     }
 
+    /// A link from the browser, which the browser called `browser_type`, that the server names
+    /// `name`, sends as `server_type` and that completes with `body` in `s.dir`. Its id.
+    fn served_from_browser(
+        s: &mut Setup,
+        browser_type: Option<&str>,
+        name: &str,
+        server_type: &str,
+        body: &[u8],
+    ) -> String {
+        let link = "https://drive.usercontent.google.com/download?id=abc&export=download";
+        let request = AddRequest {
+            from_browser: true,
+            browser_type: browser_type.map(str::to_owned),
+            ..links(&[link])
+        };
+        let id = added(&s.m.add_request(&request, T0).unwrap()[0].outcome);
+        s.m.pump(T0);
+        fs::write(s.dir.join(name), body).unwrap();
+        s.direct.named(TransferId(1), name);
+        s.direct.typed(TransferId(1), server_type);
+        let len = body.len() as u64;
+        s.direct.progress(TransferId(1), len, Some(len));
+        s.direct.complete(TransferId(1));
+        s.m.pump(T0 + 1);
+        id
+    }
+
+    const SIGN_IN: &[u8] = b"<!doctype html><title>Google Drive: Sign-in</title>";
+
+    /// #657: the browser said a file; without the browser's sign-in, the server sent its sign-in
+    /// page, which was saved as `identifier` and shown as Completed.
+    #[test]
+    fn a_web_page_instead_of_the_file_the_browser_saw_fails_and_is_deleted() {
+        let mut s = setup("sign-in-page");
+        let id = served_from_browser(
+            &mut s,
+            Some("application/octet-stream"),
+            "identifier",
+            "text/html",
+            SIGN_IN,
+        );
+        let record = s.m.get(&id).unwrap();
+        assert_eq!(record.status, DownloadStatus::Failed);
+        assert_eq!(record.completed_at_ms, None);
+        let error = record.error.clone().expect("why it failed");
+        assert!(error.sign_in_page, "{error:?}");
+        assert!(!error.retryable);
+        assert!(error.message.contains("signed in"), "{}", error.message);
+        assert!(error.message.contains("browser"), "{}", error.message);
+        assert!(!s.dir.join("identifier").exists(), "the page is deleted");
+    }
+
+    /// #657: the failed download's link opens in the browser, which has the sign-in; only for
+    /// this failure.
+    #[test]
+    fn only_a_download_that_got_a_web_page_gives_its_link_to_open_in_the_browser() {
+        let mut s = setup("link-to-open");
+        let id = served_from_browser(
+            &mut s,
+            Some("application/octet-stream"),
+            "identifier",
+            "text/html",
+            SIGN_IN,
+        );
+        assert_eq!(
+            s.m.link_to_open(&id).as_deref(),
+            Ok("https://drive.usercontent.google.com/download?id=abc&export=download")
+        );
+        assert_eq!(s.m.link_to_open("d-9999"), Err(ErrorCode::NotFound));
+        let mut s = setup("no-link-to-open");
+        let done = served_from_browser(
+            &mut s,
+            Some("application/zip"),
+            "photos.zip",
+            "application/zip",
+            b"PK",
+        );
+        assert_eq!(s.m.link_to_open(&done), Err(ErrorCode::InvalidState));
+    }
+
+    #[test]
+    fn a_web_page_is_kept_when_a_web_page_was_expected() {
+        for (browser_type, name) in [
+            // The browser was downloading a web page too.
+            (Some("text/html"), "identifier"),
+            // A typed or pasted link: the browser said nothing.
+            (None, "identifier"),
+            // The file is named as a web page.
+            (Some("application/octet-stream"), "saved page.html"),
+        ] {
+            let mut s = setup("expected-page");
+            let id = served_from_browser(&mut s, browser_type, name, "text/html", SIGN_IN);
+            let record = s.m.get(&id).unwrap();
+            assert_eq!(
+                record.status,
+                DownloadStatus::Completed,
+                "{browser_type:?} {name}"
+            );
+            assert!(s.dir.join(name).is_file());
+        }
+    }
+
+    #[test]
+    fn the_file_the_browser_saw_completes() {
+        let mut s = setup("browser-file");
+        let id = served_from_browser(
+            &mut s,
+            Some("application/zip"),
+            "photos.zip",
+            "application/zip",
+            b"PK\x03\x04",
+        );
+        assert_eq!(s.m.get(&id).unwrap().status, DownloadStatus::Completed);
+    }
+
+    #[test]
+    fn a_browser_type_that_isnt_a_media_type_is_refused() {
+        let mut s = setup("bad-browser-type");
+        for bad in ["a".repeat(300), "text/html\n".to_owned()] {
+            let request = AddRequest {
+                from_browser: true,
+                browser_type: Some(bad),
+                ..links(&["https://example.com/a.zip"])
+            };
+            assert_eq!(s.m.add_request(&request, T0), Err(ErrorCode::InvalidInput));
+        }
+    }
+
     #[test]
     fn a_link_is_known_as_a_torrent_by_its_name_too() {
         let mut s = setup("named-torrent");

@@ -109,7 +109,10 @@ use serde::Serialize;
 /// clock was in another time zone.
 /// Version 49 (#564) added `sources` in `DownloadRecord`: by host, how each source of a download
 /// with mirrors served it.
-pub const COMMAND_API_VERSION: u32 = 49;
+/// Version 50 (#657) added `browserType` in `AddRequest`, `signInPage` in `TransferError` and
+/// `open_download_link`: a web page the server sends instead of the file the browser saw fails
+/// the download, which the browser can then download.
+pub const COMMAND_API_VERSION: u32 = 50;
 
 /// Name, version and contract version of the running application.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

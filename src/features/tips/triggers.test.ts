@@ -18,6 +18,7 @@ const failure = (over: Partial<TransferError> = {}): TransferError => ({
   noNetwork: false,
   detail: null,
   loginRequired: false,
+  signInPage: false,
   ...over,
 });
 const running = (id: string, over: Partial<DownloadRecord> = {}) => makeRecord({ id, status: 'downloading', secondsLeft: 60, speedLimitBps: null, createdAtMs: START - 1000, ...over });

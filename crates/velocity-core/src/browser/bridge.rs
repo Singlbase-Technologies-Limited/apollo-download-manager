@@ -292,6 +292,7 @@ pub fn request_for(prompt: &BrowserPrompt) -> AddRequest {
         file_name: prompt.file_name.clone(),
         referrer: prompt.referrer.clone(),
         from_browser: true,
+        browser_type: prompt.mime.clone(),
         ..AddRequest::default()
     }
 }
@@ -550,6 +551,29 @@ mod tests {
         assert!(request.from_browser);
         assert_eq!(request.file_name.as_deref(), Some("big.iso"));
         assert_eq!(request.directory, None, "the automatic folder");
+    }
+
+    /// #657: what the browser said the file is goes with the link, so a web page the server sends
+    /// instead fails the download.
+    #[test]
+    fn what_the_browser_said_the_file_is_goes_with_a_link_added_at_once() {
+        let message = json!({"v":1,"id":"a1","type":"download.add","payload":{"url":"https://e.example/x","source":"intercept","mime":"application/octet-stream"}});
+        let r = route_with(&adding_at_once(), &envelope(&chrome(), message));
+        let Route::Add { request, .. } = r else {
+            panic!("{r:?}")
+        };
+        assert_eq!(
+            request.browser_type.as_deref(),
+            Some("application/octet-stream")
+        );
+        let r = route_with(
+            &adding_at_once(),
+            &envelope(&chrome(), add("https://e.example/big.iso")),
+        );
+        let Route::Add { request, .. } = r else {
+            panic!("{r:?}")
+        };
+        assert_eq!(request.browser_type, None, "the browser didn't say");
     }
 
     #[test]
