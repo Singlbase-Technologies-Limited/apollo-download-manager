@@ -57,6 +57,31 @@ impl Manager {
         Ok(path)
     }
 
+    /// The link to open in the browser for a download that got a web page instead of the file the
+    /// browser saw (#657): the browser has the sign-in it needs. Only for that failure, and only an
+    /// `http` or `https` link of one line, without spaces, as the window can't name another
+    /// address. `NotFound` for an unknown download, `InvalidState` for any other, and
+    /// `InvalidUrl` for a link that isn't one.
+    pub fn link_to_open(&self, id: &str) -> Result<String, ErrorCode> {
+        let record = &self.downloads.get(id).ok_or(ErrorCode::NotFound)?.record;
+        let got_page = record.status == DownloadStatus::Failed
+            && record.error.as_ref().is_some_and(|e| e.sign_in_page);
+        if !got_page {
+            return Err(ErrorCode::InvalidState);
+        }
+        let link = &record.source_url;
+        let lower = link.to_ascii_lowercase();
+        let web = lower.starts_with("https://") || lower.starts_with("http://");
+        if !web
+            || link
+                .chars()
+                .any(|c| c.is_whitespace() || c.is_control() || c == '"')
+        {
+            return Err(ErrorCode::InvalidUrl);
+        }
+        Ok(link.clone())
+    }
+
     /// What "Open folder" shows for the download: its file selected, or the folder alone when the
     /// file isn't there or is a link. `DestinationMissing` when the folder is gone.
     pub fn folder_to_open(&self, id: &str) -> Result<FolderView, ErrorCode> {

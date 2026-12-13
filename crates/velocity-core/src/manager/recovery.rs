@@ -270,6 +270,7 @@ impl Manager {
                 pausing: false,
                 move_when_paused: false,
                 category_follows_name: false,
+                browser_type: None,
                 saved_at_ms: None,
                 needs_login,
                 activity,

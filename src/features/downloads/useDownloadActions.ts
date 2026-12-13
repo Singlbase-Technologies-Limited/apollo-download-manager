@@ -148,6 +148,7 @@ export function useDownloadActions() {
           }
         }, OPEN_FAILED),
       openFolder: (id: string) => send(() => api.openFolder(id), OPEN_FAILED),
+      openLink: (id: string) => send(() => api.openDownloadLink(id), OPEN_FAILED),
       setSpeedLimit: (id: string, kib: number) => send(() => api.setSpeedLimit(id, kib)),
       setConnections: (id: string, connections: number) =>
         send(async () => {

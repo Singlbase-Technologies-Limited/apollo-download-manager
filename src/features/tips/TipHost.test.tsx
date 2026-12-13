@@ -34,7 +34,7 @@ const allOff = (): Settings => {
 
 const droppedConnection = (): DownloadsSnapshot => ({
   ...emptySnapshot(),
-  downloads: [makeRecord({ id: 'd-1', status: 'failed', error: { class: 'transient', httpStatus: null, message: 'No connection.', retryable: true, hostKey: null, confirm: null, noNetwork: true, detail: null, loginRequired: false } })],
+  downloads: [makeRecord({ id: 'd-1', status: 'failed', error: { class: 'transient', httpStatus: null, message: 'No connection.', retryable: true, hostKey: null, confirm: null, noNetwork: true, detail: null, loginRequired: false, signInPage: false } })],
 });
 
 describe('which tip may show (#460)', () => {
@@ -229,7 +229,7 @@ describe('Help, then Tips (#460)', () => {
 describe('the tips of #546', () => {
   const failedLink = (): DownloadsSnapshot => ({
     ...emptySnapshot(),
-    downloads: [makeRecord({ id: 'd-1', status: 'failed', error: { class: 'permanent', httpStatus: 403, message: 'The server refused the link.', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false } })],
+    downloads: [makeRecord({ id: 'd-1', status: 'failed', error: { class: 'permanent', httpStatus: 403, message: 'The server refused the link.', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false, signInPage: false } })],
   });
   const threeRunning = (): DownloadsSnapshot => ({
     ...emptySnapshot(),

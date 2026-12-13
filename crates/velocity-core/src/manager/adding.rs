@@ -93,6 +93,11 @@ pub struct AddRequest {
     /// or a private network waits for the user's confirmation (#67, ADR-0006). Typed and pasted
     /// links don't.
     pub from_browser: bool,
+    /// What the browser said the link is, its media type (#657), for a request from the browser
+    /// with one link: a server that sends a web page instead fails the download. `None` when the
+    /// browser didn't say, and for typed links.
+    #[serde(default)]
+    pub browser_type: Option<String>,
     /// Its own start time, local (#350): each download waits until then, whatever the
     /// schedule's window. `None` to start as usual.
     #[serde(default)]
@@ -226,6 +231,7 @@ impl AddRequest {
             seeding: Some(SeedPolicy::Ratio { ratio: 2.0 }),
             upload_limit_kib: 64,
             from_browser: true,
+            browser_type: Some("application/zip".to_owned()),
         }
     }
 }
@@ -437,6 +443,11 @@ impl Manager {
             return Err(ErrorCode::InvalidInput);
         }
         check_headers(&request.headers)?;
+        if request.browser_type.as_ref().is_some_and(|t| {
+            t.len() > crate::browser::protocol::MAX_MIME_BYTES || t.chars().any(char::is_control)
+        }) {
+            return Err(ErrorCode::InvalidInput);
+        }
         if let Some(referrer) = &request.referrer {
             check_referrer(referrer)?;
         }
@@ -605,6 +616,10 @@ impl Manager {
         // one that name gives, unless the user chose one or typed a name (#568).
         if let Some(d) = self.downloads.get_mut(&id) {
             d.category_follows_name = request.category_id.is_none() && request.file_name.is_none();
+            d.browser_type = request
+                .browser_type
+                .clone()
+                .filter(|_| request.from_browser && request.links.len() == 1);
             if let (Some(shown), None) = (place.shown_name, &d.record.file_name) {
                 d.record.file_name = Some(shown);
                 self.mark(&id);

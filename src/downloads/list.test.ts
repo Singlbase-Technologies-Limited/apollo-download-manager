@@ -231,7 +231,7 @@ describe('what the list shows (#59)', () => {
 
 // What hovering a status says (#424): what it means, and what to do or what a double-click does.
 describe('statusHelp', () => {
-  const failure = { class: 'permanent' as const, httpStatus: 404, message: 'The file was not found on the server (HTTP 404).', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false };
+  const failure = { class: 'permanent' as const, httpStatus: 404, message: 'The file was not found on the server (HTTP 404).', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false, signInPage: false };
 
   it('explains every status, so a new one can’t be added without its help', () => {
     for (const status of DownloadStatusSchema.options) {

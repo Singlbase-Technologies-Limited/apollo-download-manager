@@ -125,6 +125,12 @@ pub struct TransferError {
     /// absent in errors stored before it existed.
     #[serde(default)]
     pub login_required: bool,
+    /// The browser said the link is a file, and the server sent a web page instead (#657): most
+    /// often its sign-in page, as Apollo Download Manager never has the browser's sign-in. The
+    /// window offers to open the link in the browser. False otherwise; absent in errors stored
+    /// before it existed.
+    #[serde(default)]
+    pub sign_in_page: bool,
 }
 
 /// What a download stopped at, for the user to confirm (#67).
@@ -183,6 +189,7 @@ impl TransferError {
             no_network: false,
             detail: None,
             login_required: false,
+            sign_in_page: false,
         }
     }
 
@@ -1082,7 +1089,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             json,
-            r#"{"class":"throttled","httpStatus":503,"message":"Service unavailable","retryable":true,"hostKey":null,"confirm":null,"noNetwork":false,"detail":null,"loginRequired":false}"#
+            r#"{"class":"throttled","httpStatus":503,"message":"Service unavailable","retryable":true,"hostKey":null,"confirm":null,"noNetwork":false,"detail":null,"loginRequired":false,"signInPage":false}"#
         );
     }
 

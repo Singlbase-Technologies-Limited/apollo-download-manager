@@ -1,6 +1,6 @@
 {
   "app": {
-    "commandApiVersion": 49,
+    "commandApiVersion": 50,
     "name": "Apollo Download Manager (dev)",
     "version": "0.1.0"
   },

@@ -1,5 +1,5 @@
-//! "Open file" and "Open folder" (#61), and the feedback page (#363): the manager says what to
-//! open, or the address is fixed here, and the system's own program opens it, started with an
+//! "Open file" and "Open folder" (#61), the feedback page (#363), and a download's link in the
+//! browser (#657): the manager says what to open, or the address is fixed here, and the system's own program opens it, started with an
 //! argument list and never through a shell (PO decision on #61).
 
 use std::ffi::OsString;
@@ -48,6 +48,18 @@ pub async fn open_feedback_page() -> Result<(), ErrorCode> {
     run(opener(Target::Address(FEEDBACK_PAGE)))
 }
 
+/// Opens in the default browser the link of a download that got a web page instead of the file
+/// the browser saw (#657): the browser has the sign-in. The manager gives the link only for that
+/// failure, and only an `http` or `https` one. It sends nothing itself.
+#[tauri::command]
+pub async fn open_download_link(
+    downloads: State<'_, Downloads>,
+    id: String,
+) -> Result<(), ErrorCode> {
+    let link = on_manager(&downloads, move |m| m.link_to_open(&id)).await??;
+    run(opener(Target::Address(&link)))
+}
+
 /// What the system's program is asked to do.
 #[derive(Debug, Clone, Copy)]
 enum Target<'a> {
@@ -55,8 +67,9 @@ enum Target<'a> {
     Open(&'a Path),
     /// Show the file selected in its folder.
     Select(&'a Path),
-    /// Open a fixed web address in the default browser.
-    Address(&'static str),
+    /// Open a web address in the default browser: one fixed here, or a download's link the manager
+    /// checked (#657).
+    Address(&'a str),
 }
 
 /// The program and its arguments, one argument each.
@@ -167,6 +180,17 @@ mod tests {
             opener(Target::Select(path)).args,
             vec![OsString::from("/home/me/Downloads")]
         );
+    }
+
+    /// #657: a download's link, which the manager checked, opens in the browser as one argument,
+    /// `&` and all, never a shell's.
+    #[test]
+    fn a_downloads_link_opens_in_the_browser_as_one_argument() {
+        let link =
+            String::from("https://drive.usercontent.google.com/download?id=abc&export=download");
+        let o = opener(Target::Address(&link));
+        assert_eq!(o.args, vec![OsString::from(&link)]);
+        assert_eq!(o.raw, None);
     }
 
     /// #363: Feedback opens one fixed page in the browser, as one argument, never a shell's.

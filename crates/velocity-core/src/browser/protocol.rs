@@ -24,7 +24,7 @@ pub const PROTOCOL_VERSION: u32 = 1;
 pub const MAX_MESSAGE_BYTES: usize = 64 * 1024;
 /// The longest file name, and the longest MIME type, a message may give (V1's).
 const MAX_FILE_NAME_BYTES: usize = 1024;
-const MAX_MIME_BYTES: usize = 255;
+pub(crate) const MAX_MIME_BYTES: usize = 255;
 /// The most links one `download.addMany` may carry (#426). A longer choice comes in several
 /// messages, each also under [`MAX_MESSAGE_BYTES`].
 pub const MAX_BATCH_LINKS: usize = 100;

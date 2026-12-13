@@ -226,7 +226,7 @@ impl Manager {
 
 /// Deletes the download's part file (`part`) and its finished file (`file`), as its own: a name
 /// that isn't a plain file name in its folder deletes nothing.
-fn delete_own_files(d: &Download, part: bool, file: bool) -> Vec<(PathBuf, Kept)> {
+pub(super) fn delete_own_files(d: &Download, part: bool, file: bool) -> Vec<(PathBuf, Kept)> {
     let Some(name) = d.record.file_name.as_deref() else {
         return Vec::new();
     };

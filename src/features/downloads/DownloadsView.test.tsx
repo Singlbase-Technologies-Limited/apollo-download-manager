@@ -36,7 +36,7 @@ const broken = makeRecord({
   fileName: 'broken.iso',
   status: 'failed',
   createdAtMs: 3,
-  error: { class: 'permanent', httpStatus: 404, message: 'The file was not found on the server (HTTP 404).', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false },
+  error: { class: 'permanent', httpStatus: 404, message: 'The file was not found on the server (HTTP 404).', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false, signInPage: false },
 });
 
 function withDownloads(downloads: DownloadRecord[], over: Partial<DownloadsSnapshot> = {}): DownloadsSnapshot {
@@ -338,7 +338,7 @@ describe('a new link for an expired one', () => {
     fileName: 'big.iso',
     status: 'failed',
     createdAtMs: 4,
-    error: { message: 'The link expired.', class: 'permanent', httpStatus: 403, retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false },
+    error: { message: 'The link expired.', class: 'permanent', httpStatus: 403, retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: false, signInPage: false },
   });
 
   it('is given from the menu of a failed download, and continues it', async () => {
@@ -418,7 +418,7 @@ describe('a download’s own start time', () => {
 
 // #249: when the server refuses the login, the window asks for another and retries with it.
 describe('a refused login', () => {
-  const refusedError = { class: 'permanent' as const, httpStatus: 401, message: 'The server requires a user name and password.', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: true };
+  const refusedError = { class: 'permanent' as const, httpStatus: 401, message: 'The server requires a user name and password.', retryable: false, hostKey: null, confirm: null, noNetwork: false, detail: null, loginRequired: true, signInPage: false };
   const running = makeRecord({ id: 'r', fileName: 'private.zip', status: 'downloading', createdAtMs: 5 });
   const refused = { ...running, status: 'failed' as const, error: refusedError };
 
@@ -501,7 +501,7 @@ describe('a refused login', () => {
     installFakeBackend({ snapshot: withDownloads([refused]) });
     renderApp();
     await rowFor('private.zip');
-    const notFound = { ...running, id: 'n', fileName: 'gone.zip', status: 'failed' as const, error: { ...refusedError, httpStatus: 404, message: 'Not found.', loginRequired: false } };
+    const notFound = { ...running, id: 'n', fileName: 'gone.zip', status: 'failed' as const, error: { ...refusedError, httpStatus: 404, message: 'Not found.', loginRequired: false, signInPage: false } };
     await act(() => emit('downloads-snapshot', withDownloads([refused, notFound])));
     await rowFor('gone.zip');
     expect(screen.queryByRole('dialog')).toBeNull();

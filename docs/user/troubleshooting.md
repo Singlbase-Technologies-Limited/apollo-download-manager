@@ -23,6 +23,7 @@ See also, for developers: [diagnostics and logs](../DIAGNOSTICS.md).
 | **Trust this server?** (SFTP) | Check the fingerprint with the server's owner first ([Add a download](add-a-download.md#sftp-servers)) |
 | The server redirected from `https://` to `http://` | The rest would come over an unencrypted connection. **Continue over http** in the details panel goes on for this download only. Choose it only if you trust the network |
 | A link from the browser to this computer or the local network | Apollo Download Manager holds links from the browser to addresses such as `127.0.0.1` or `192.168.x.x` before sending anything. **Download anyway** in the details panel goes on |
+| "This link needs you to be signed in" | The site sent its sign-in page instead of the file, for example a private Google Drive file. Apollo Download Manager doesn't have your browser's sign-in, and deletes the page. **Open in browser** in the details panel opens the link in your browser, which downloads it |
 | A name already taken | **Keep both (rename)** or **Skip**: Apollo Download Manager never replaces a file |
 
 ## A download failed
